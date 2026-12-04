@@ -190,6 +190,36 @@ setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.so
 // ---------- Aplikacija ----------
 const app = express();
 app.set('trust proxy', 1);
+// ---------- Sigurnosna zaglavlja (bez dodatnih paketa) ----------
+app.disable('x-powered-by');
+const cspZa = (skripte) => [
+  "default-src 'self'",
+  "script-src 'self' " + skripte,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+const CSP = cspZa("'sha256-ICbdOc4nBy/OnZc+Kpamz3bETQh9N6HOQre96bqAfVc='"); // jedina inline skripta (meni.html)
+const CSP_INVENTURA = cspZa("'unsafe-inline'"); // inventura koristi onclick u generiranom HTML-u
+app.use((req, res, next) => {
+  res.set({
+    'Strict-Transport-Security': 'max-age=15552000',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
+    'Content-Security-Policy': req.path.startsWith('/inventura') ? CSP_INVENTURA : CSP,
+  });
+  next();
+});
 const smallJson = express.json({ limit: '10kb' });
 app.use((req, res, next) => (req.path === '/api/scan' || req.path.startsWith('/inventura') || req.path.startsWith('/agent') ? next() : smallJson(req, res, next)));
 // ---------- Inventura (zasebna baza data/inventura.db) ----------
