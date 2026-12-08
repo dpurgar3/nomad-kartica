@@ -76,6 +76,7 @@
     'form{display:flex;gap:8px;padding:10px 12px;background:#fbf3e2;border-top:1px solid #e6d5b5}' +
     'input{flex:1;min-width:0;border:1px solid #d9c49a;border-radius:12px;padding:10px 12px;font-size:16px;background:#fff;color:#2b1d0e;outline:none}input:focus{border-color:#8a5a2b}' +
     'form button{border:0;background:#6b3e1c;color:#fffaf0;border-radius:12px;padding:0 16px;font-weight:600;font-size:15px;cursor:pointer}form button:disabled{opacity:.5}' +
+    '.wa{display:block;margin:0 12px 6px;padding:10px;border-radius:12px;background:#128C4A;color:#fff;text-align:center;font-size:15px;font-weight:600;text-decoration:none}' +
     '.dno{font-size:11px;color:#8a7a5c;text-align:center;padding:0 12px 8px;background:#fbf3e2}' +
     '@media (max-width:480px){.panel{right:0;left:0;bottom:0;width:100%;max-width:100%;height:85vh;max-height:85vh;border-radius:18px 18px 0 0;border-width:2px 0 0}.kauboj{width:96px;height:122px}}' +
     '@media (prefers-reduced-motion:reduce){.kauboj{transition:opacity .3s}.kauboj.pucaj .ruka,.kauboj.pucaj .bic,.kauboj.pucaj .prasak{animation:none}}';
@@ -123,7 +124,8 @@
       '<div class="panel" hidden role="dialog" aria-label="Agent NOMAd"><div class="glava"><div class="av">' + KAUBOJ + '</div><div><b>Agent NOMAd</b><small>NOMAd Caffe Bar · Novi Marof</small></div><button class="zatvori" aria-label="Zatvori chat">×</button></div>' +
       '<div class="poruke" aria-live="polite"></div><div class="chips"></div>' +
       '<form><input type="text" placeholder="Napiši pitanje…" aria-label="Pitanje" maxlength="500" autocomplete="off"><button type="submit">Pošalji</button></form>' +
-      '<div class="dno">AI asistent može pogriješiti · narudžbe i rezervacije: +385 91 934 5741</div></div>';
+      '<a class="wa" href="https://wa.me/385919345741?text=Pozdrav%20NOMAd%21%20" target="_blank" rel="noopener">💬 Pišite nam na WhatsApp</a>' +
+      '<div class="dno">Brzi odgovori · narudžbe i rezervacije: +385 91 934 5741</div></div>';
     document.body.appendChild(host);
     wrap = root.querySelector('.wrap'); btn = root.querySelector('.kauboj'); bubble = root.querySelector('.mjehur');
     panel = root.querySelector('.panel'); list = root.querySelector('.poruke'); input = root.querySelector('input');

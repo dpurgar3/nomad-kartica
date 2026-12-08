@@ -1,0 +1,103 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const express = require('express');
+const agent = require('../agent/agent');
+
+const vrijeme = 'Sada: 3 °C, magla, vjetar 4 km/h\n2026-12-08: oblačno, 1–6 °C, kiša 20 %';
+let server, base, vanjski = [];
+
+test.before(async () => {
+  const app = express();
+  agent.mount(app, {
+    obavijesti: () => [{ tekst: 'U subotu svira bend od 19 h.', vrijedi_do: '2099-01-01', created_at: '2026-12-01' }],
+    fetchImpl: async (u) => {
+      vanjski.push(String(u));
+      return { ok: true, json: async () => ({
+        current: { temperature_2m: 3, weather_code: 45, wind_speed_10m: 4 },
+        daily: { time: ['2026-12-08'], weather_code: [3], temperature_2m_min: [1], temperature_2m_max: [6], precipitation_probability_max: [20] },
+      }) };
+    },
+  });
+  server = app.listen(0); await new Promise(r => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server && server.close());
+
+async function pitaj(q) {
+  const r = await fetch(base + '/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: q }] }) });
+  assert.equal(r.status, 200, q);
+  return (await r.json()).reply;
+}
+const WA = /https:\/\/wa\.me\/385919345741\?text=/;
+
+test('odgovara bez ključa i bez ijednog poziva plaćenom AI-ju', async () => {
+  const stari = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'proba';
+  try {
+    await pitaj('Radno vrijeme');
+    await pitaj('Prognoza za danas');
+    assert.ok(vanjski.every(u => u.startsWith('https://api.open-meteo.com/')), vanjski.join());
+    const ping = await (await fetch(base + '/agent/ping')).json();
+    assert.equal(ping.ai, false);
+  } finally { if (stari === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = stari; }
+});
+
+test('radno vrijeme i obavijest vlasnika', async () => {
+  const o = await pitaj('Do koliko radite?');
+  assert.match(o, /07:30/); assert.match(o, /08:00/); assert.match(o, /22:00/);
+  assert.match(o, /bend/);
+});
+
+test('cijena uvijek ima sidrenu ispred trenutne', async () => {
+  const o = await pitaj('Koliko košta espresso?');
+  assert.match(o, /Espresso kava: sidrena 1,80 € → cijena 1,80 €/);
+});
+
+test('cijene po kategoriji', async () => {
+  const o = await pitaj('Cijene kave');
+  assert.match(o, /Kava s mlijekom mala: sidrena 2,20 € → cijena 2,20 €/);
+  const p = await pitaj('pošto je pivo');
+  assert.match(p, /Ožujsko 0,50 l: sidrena 3,80 € → cijena 3,80 €/);
+});
+
+test('ponuda: kategorije i ponuda dana sa sidrenom cijenom', async () => {
+  const o = await pitaj('Što nudite?');
+  assert.match(o, /Topli napici/); assert.match(o, /Sladoled/);
+  assert.match(o, /sidrena 3,50 € → cijena 3,50 €/);
+});
+
+test('sastav pića uz napomenu o alergenima', async () => {
+  const o = await pitaj('Od čega se sastoji Aperol Spritz?');
+  assert.match(o, /APEROL/i);
+  assert.match(o, /osoblj/);
+});
+
+test('prognoza, novosti, kartica, djeca, pušenje, rezervacije, adresa', async () => {
+  assert.match(await pitaj('Prognoza za danas'), /3 °C/);
+  assert.match(await pitaj('Što je novo?'), /bend/);
+  assert.match(await pitaj('Kartica vjernosti'), /50 bodova/);
+  assert.match(await pitaj('Mogu li doći s djecom?'), /kutić/);
+  assert.match(await pitaj('Smije li se pušiti na terasi?'), /nepušački/);
+  assert.match(await pitaj('Želim rezervirati stol'), WA);
+  assert.match(await pitaj('Gdje se nalazite?'), /Mihanovića 3/);
+});
+
+test('nepoznato pitanje ide na WhatsApp s tekstom pitanja', async () => {
+  const o = await pitaj('Primate li bonove (Sodexo)?');
+  assert.match(o, WA);
+  const url = o.match(/\((https:\/\/wa\.me\/[^\s)]+)\)/)[1];
+  assert.match(decodeURIComponent(url.split('?text=')[1]), /Primate li bonove \(Sodexo\)\?/);
+});
+
+test('plaćanje karticom nije kartica vjernosti', async () => {
+  const o = await pitaj('Može li se platiti karticom?');
+  assert.doesNotMatch(o, /bodova/);
+  assert.match(o, WA);
+});
+
+test('topla čokolada nije cijeli popis toplih napitaka; hrana nudi kolače', async () => {
+  const o = await pitaj('Imate li toplu čokoladu?');
+  assert.match(o, /Vruća čokolada/); assert.doesNotMatch(o, /Espresso kava/);
+  assert.match(await pitaj('Imate li nešto za jesti?'), /Kroasan punjeni: sidrena 1,70 € → cijena 1,70 €/);
+});
