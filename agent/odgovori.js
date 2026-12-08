@@ -65,7 +65,11 @@ function odgovori(pitanje, { podaci = {}, meni = [], normativi = '', prognoza = 
   const neznam = `Na to ne znam sam odgovoriti, kauboju. 🤠 Pošalji pitanje nama:\n${wa}\nili nazovi ${podaci.telefon}.`;
   const najave = obavijesti.map(o => `📣 ${o.tekst}`).join('\n');
 
-  if (ima(/\b(plac|plat)\w*/) && ima(/kartic|gotov|bon/)) return neznam;
+  if (ima(/\bbon(ov|ovi|ove)?\b|sodexo|edenred/)) return neznam;
+  if ((ima(/\b(plac|plat)/) && ima(/kartic|gotov|mobitel|\bpay\b|kako/)) || ima(/gotovin|primate .*kartic|karticno|apple pay|google pay/))
+    return podaci.placanje || neznam;
+  if (ima(/parking|parkir/)) return podaci.parking || neznam;
+  if (ima(/\b(pas|psa|psi|pse|psom|psima)\b|psic|ljubim|pet friendly/)) return podaci.psi || neznam;
 
   if (ima(/sastoj|sastav|unutra|od cega|alergen|gluten|laktoz/)) {
     const s = sastav(pitanje, normativi);

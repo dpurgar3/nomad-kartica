@@ -9,6 +9,7 @@ let server, base, vanjski = [];
 
 test.before(async () => {
   const app = express();
+  app.set('trust proxy', true); // svako pitanje kao drugi gost, da ne udarimo u ograničenje 20/10 min
   agent.mount(app, {
     obavijesti: () => [{ tekst: 'U subotu svira bend od 19 h.', vrijedi_do: '2099-01-01', created_at: '2026-12-01' }],
     fetchImpl: async (u) => {
@@ -24,8 +25,9 @@ test.before(async () => {
 });
 test.after(() => server && server.close());
 
+let gost = 0;
 async function pitaj(q) {
-  const r = await fetch(base + '/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: q }] }) });
+  const r = await fetch(base + '/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${++gost}` }, body: JSON.stringify({ messages: [{ role: 'user', content: q }] }) });
   assert.equal(r.status, 200, q);
   return (await r.json()).reply;
 }
@@ -91,9 +93,19 @@ test('nepoznato pitanje ide na WhatsApp s tekstom pitanja', async () => {
 });
 
 test('plaćanje karticom nije kartica vjernosti', async () => {
-  const o = await pitaj('Može li se platiti karticom?');
-  assert.doesNotMatch(o, /bodova/);
-  assert.match(o, WA);
+  for (const q of ['Može li se platiti karticom?', 'Primate li kartice?', 'Mogu li platiti mobitelom?']) {
+    const o = await pitaj(q);
+    assert.match(o, /gotovinom, karticom i mobitelom/, q);
+    assert.doesNotMatch(o, /bodova/, q);
+  }
+  assert.match(await pitaj('Kartica vjernosti'), /50 bodova/);
+});
+
+test('parking i psi', async () => {
+  assert.match(await pitaj('Imate li parking?'), /besplatan parking/);
+  for (const q of ['Smiju li psi?', 'Mogu li doći sa psom?', 'Jeste li pet friendly?'])
+    assert.match(await pitaj(q), /unutra i na terasi/, q);
+  assert.match(await pitaj('pet kava'), /cijena/);
 });
 
 test('topla čokolada nije cijeli popis toplih napitaka; hrana nudi kolače', async () => {
