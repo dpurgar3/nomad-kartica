@@ -8,6 +8,8 @@ const path = require('path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nomad-admin-'));
 process.env.DB_FILE = path.join(dir, 'nomad.db');
 process.env.INVENTURA_DB_FILE = path.join(dir, 'inv.db');
+process.env.STAFF_PIN_MARINA = '7311';
+process.env.STAFF_PIN_MATIJA = '7322';
 process.env.ADMIN_PIN = '9876';
 const { app } = require('../server');
 const Database = require('better-sqlite3');
@@ -74,7 +76,7 @@ test('detalji gosta i CSV izvoz', async () => {
 });
 
 test('osoblje (ne vlasnik) nema pristup', async () => {
-  const t = await login('0000');
+  const t = await login('7311');
   const r = await fetch(base + '/api/admin/dashboard', { headers: { 'X-Admin': t } });
   assert.equal(r.status, 403);
   const r2 = await fetch(base + '/api/admin/dashboard');
@@ -91,7 +93,7 @@ let ownerTok, staffTok;
 test('pouzdani uređaj: bez kolačića nema prijave', async () => {
   assert.equal((await post('/api/admin/device-login')).status, 401);
   assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=izmisljen' })).status, 401);
-  ownerTok = await login('9876'); staffTok = await login('0000');
+  ownerTok = await login('9876'); staffTok = await login('7311');
 });
 
 test('pouzdani uređaj: vlasnik zapamti uređaj i ulazi bez PIN-a', async () => {

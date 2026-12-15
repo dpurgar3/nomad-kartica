@@ -15,9 +15,10 @@ const CFG = {
   dbFile: process.env.DB_FILE || path.join(__dirname, 'data', 'nomad.db'),
   adminPin: process.env.ADMIN_PIN || '',
   // Dodatni članovi osoblja (vlasnik se prijavljuje s ADMIN_PIN). Povezuju se s gostom po imenu.
+  // PIN-ovi osoblja dolaze ISKLJUČIVO iz varijabli okoline (Render) – nikad iz koda. Bez varijable član se ne može prijaviti.
   staff: [
-    { name: 'Marina Markova', pin: '0000' },
-    { name: 'Matija Kuzmić', pin: '1111' },
+    { name: 'Marina Markova', pin: process.env.STAFF_PIN_MARINA || '' },
+    { name: 'Matija Kuzmić', pin: process.env.STAFF_PIN_MATIJA || '' },
   ],
   wifiSsid: process.env.WIFI_SSID || 'ASUS - NOMAd',
   wifiPassword: process.env.WIFI_PASSWORD || '',
