@@ -233,6 +233,15 @@ app.use('/inventura', inventura.router);
 require('./agent/agent').mount(app, { inventuraDb: inventura.db, obavijesti: aktivneObavijesti });
 app.get(['/i', '/I'], (req, res) => res.redirect(302, '/inventura/')); // kratki link za mobitel
 app.get(['/o', '/O'], (req, res) => res.redirect(302, '/osoblje#obavijesti')); // obavijesti za web
+// Na stranice osoblja i admina ubacuje se skripta "pouzdani uređaj" (public/uredjaj.js) prije ostalih skripti
+const UREDJAJ_TAG = '<script src="/uredjaj.js"></script>';
+app.get(['/osoblje', '/osoblje.html', '/admin', '/admin.html'], (req, res, next) => {
+  const file = path.join(__dirname, 'public', /osoblje/.test(req.path) ? 'osoblje.html' : 'admin.html');
+  fs.readFile(file, 'utf8', (err, html) => {
+    if (err) return next();
+    res.type('html').send(html.replace(/<script\b/i, UREDJAJ_TAG + '$&'));
+  });
+});
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/vendor/html5-qrcode.min.js', (req, res) =>
   res.sendFile(path.join(__dirname, 'node_modules', 'html5-qrcode', 'html5-qrcode.min.js')));
@@ -363,11 +372,70 @@ app.post('/api/admin/login', limit('admin', 5, 900e3), (req, res) => {
   if (!members.length) return res.status(503).json({ error: 'PIN osoblja nije postavljen na serveru.' });
   const m = members.find(x => pinEq(pin, x.pin));
   if (!m) return res.status(401).json({ error: 'Pogrešan PIN.' });
-  const t = crypto.randomBytes(24).toString('hex');
-  adminSessions.set(t, { exp: Date.now() + 14 * 3600e3, name: m.name, owner: !!m.owner });
-  res.json({ token: t, name: m.name });
+  res.json({ token: startAdminSession(m.name, m.owner), name: m.name });
 });
 app.get('/api/admin/me', adminAuth, (req, res) => res.json({ name: req.staff.name, owner: !!req.staff.owner }));
+
+// ---------- Pouzdani uređaj (samo vlasnik) ----------
+// Nakon prijave vlasničkim PIN-om uređaj se može zapamtiti: server izda nasumični token u HttpOnly kolačiću
+// (u bazi ostaje samo SHA-256 tokena), pa se vlasnik na tom uređaju ubuduće prijavljuje bez PIN-a.
+// Broj telefona se NE koristi kao ključ. Uređaj se može zaboraviti (ovdje) ili opozvati svi odjednom.
+db.exec(`CREATE TABLE IF NOT EXISTS trusted_devices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  token_hash TEXT NOT NULL UNIQUE,
+  label TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT,
+  expires_at TEXT NOT NULL
+)`);
+const DEVICE_COOKIE = 'nmd_dev', DEVICE_DAYS = 180;
+const sha256 = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+function cookieOf(req, name) {
+  for (const part of String(req.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) { try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return ''; } }
+  }
+  return '';
+}
+function deviceCookie(req, value, days) {
+  return `${DEVICE_COOKIE}=${value}; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=${Math.round(days * 86400)}${req.secure ? '; Secure' : ''}`;
+}
+function startAdminSession(name, owner) {
+  const t = crypto.randomBytes(24).toString('hex');
+  adminSessions.set(t, { exp: Date.now() + 14 * 3600e3, name, owner: !!owner });
+  return t;
+}
+app.post('/api/admin/trust', adminAuth, (req, res) => {
+  if (!req.staff.owner) return res.status(403).json({ error: 'Uređaj može zapamtiti samo vlasnik.' });
+  db.prepare(`DELETE FROM trusted_devices WHERE expires_at <= datetime('now')`).run();
+  const token = crypto.randomBytes(32).toString('base64url');
+  const label = String(req.get('user-agent') || '').slice(0, 120);
+  db.prepare(`INSERT INTO trusted_devices (token_hash, label, last_used_at, expires_at) VALUES (?,?,datetime('now'), datetime('now', ?))`)
+    .run(sha256(token), label, `+${DEVICE_DAYS} days`);
+  res.set('Set-Cookie', deviceCookie(req, token, DEVICE_DAYS)).json({ ok: true });
+});
+app.post('/api/admin/device-login', limit('devlogin', 30, 900e3), (req, res) => {
+  const tok = cookieOf(req, DEVICE_COOKIE);
+  const row = tok && db.prepare(`SELECT id FROM trusted_devices WHERE token_hash=? AND expires_at > datetime('now')`).get(sha256(tok));
+  if (!row) return res.set('Set-Cookie', deviceCookie(req, '', 0)).status(401).json({ error: 'Uređaj nije zapamćen.' });
+  db.prepare(`UPDATE trusted_devices SET last_used_at=datetime('now'), expires_at=datetime('now', ?) WHERE id=?`).run(`+${DEVICE_DAYS} days`, row.id);
+  res.set('Set-Cookie', deviceCookie(req, tok, DEVICE_DAYS)).json({ token: startAdminSession('Dražen', true), name: 'Dražen', owner: true });
+});
+// zaboravi samo ovaj uređaj (može i osoblje – briše samo vlastiti zapis uređaja)
+app.post('/api/admin/trust/forget', (req, res) => {
+  const tok = cookieOf(req, DEVICE_COOKIE);
+  if (tok) db.prepare('DELETE FROM trusted_devices WHERE token_hash=?').run(sha256(tok));
+  res.set('Set-Cookie', deviceCookie(req, '', 0)).json({ ok: true });
+});
+app.get('/api/admin/trust', adminAuth, (req, res) => {
+  if (!req.staff.owner) return res.status(403).json({ error: 'Samo vlasnik.' });
+  res.json({ devices: db.prepare(`SELECT id, label, created_at, last_used_at FROM trusted_devices WHERE expires_at > datetime('now') ORDER BY id DESC`).all() });
+});
+app.post('/api/admin/trust/revoke-all', adminAuth, (req, res) => {
+  if (!req.staff.owner) return res.status(403).json({ error: 'Samo vlasnik.' });
+  const n = db.prepare('DELETE FROM trusted_devices').run().changes;
+  res.set('Set-Cookie', deviceCookie(req, '', 0)).json({ ok: true, removed: n });
+});
 
 // ---------- Obavijesti za web (Agent NOMAd ih čita) ----------
 function zgDanas() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date()); }

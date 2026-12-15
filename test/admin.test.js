@@ -80,3 +80,57 @@ test('osoblje (ne vlasnik) nema pristup', async () => {
   const r2 = await fetch(base + '/api/admin/dashboard');
   assert.equal(r2.status, 401);
 });
+
+// ---------- pouzdani uređaj ----------
+// (prijava PIN-om ima ograničenje 5 pokušaja/15 min po IP-u, pa se ovdje prijavljujemo samo jednom po ulozi)
+const J = { 'Content-Type': 'application/json' };
+const post = (p, h = {}) => fetch(base + p, { method: 'POST', headers: { ...J, ...h }, body: '{}' });
+const devCookie = r => (r.headers.get('set-cookie') || '').match(/nmd_dev=([^;]*)/)?.[1] || '';
+let ownerTok, staffTok;
+
+test('pouzdani uređaj: bez kolačića nema prijave', async () => {
+  assert.equal((await post('/api/admin/device-login')).status, 401);
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=izmisljen' })).status, 401);
+  ownerTok = await login('9876'); staffTok = await login('0000');
+});
+
+test('pouzdani uređaj: vlasnik zapamti uređaj i ulazi bez PIN-a', async () => {
+  const r = await post('/api/admin/trust', { 'X-Admin': ownerTok });
+  assert.equal(r.status, 200);
+  const sc = r.headers.get('set-cookie');
+  assert.match(sc, /HttpOnly/); assert.match(sc, /SameSite=Strict/); assert.match(sc, /Path=\/api\/admin/);
+  const dev = devCookie(r); assert.ok(dev.length >= 40);
+  // u bazi ostaje samo hash, ne i sam token
+  const db = new Database(process.env.DB_FILE, { readonly: true });
+  const rows = db.prepare('SELECT token_hash FROM trusted_devices').all(); db.close();
+  assert.ok(rows.length >= 1 && rows.every(x => x.token_hash !== dev && x.token_hash.length === 64));
+  // prijava preko uređaja
+  const l = await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev });
+  assert.equal(l.status, 200);
+  const body = await l.json();
+  assert.equal(body.owner, true);
+  const d = await fetch(base + '/api/admin/dashboard?od=sve', { headers: { 'X-Admin': body.token } });
+  assert.equal(d.status, 200);
+  // kolačić s promijenjenim znakom ne radi
+  const bad = dev.slice(0, -1) + (dev.endsWith('A') ? 'B' : 'A');
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + bad })).status, 401);
+});
+
+test('pouzdani uređaj: osoblje ne može zapamtiti uređaj, a broj telefona nije ključ', async () => {
+  assert.equal((await post('/api/admin/trust', { 'X-Admin': staffTok })).status, 403);
+  assert.equal((await post('/api/admin/trust')).status, 401);
+  const r = await fetch(base + '/api/admin/login', { method: 'POST', headers: J, body: JSON.stringify({ pin: '0919345741' }) });
+  assert.ok([401, 429].includes(r.status)); // odbijeno
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=0919345741' })).status, 401);
+});
+
+test('pouzdani uređaj: zaboravi uređaj i opozovi sve', async () => {
+  const dev1 = devCookie(await post('/api/admin/trust', { 'X-Admin': ownerTok }));
+  const dev2 = devCookie(await post('/api/admin/trust', { 'X-Admin': ownerTok }));
+  assert.equal((await post('/api/admin/trust/forget', { Cookie: 'nmd_dev=' + dev1 })).status, 200);
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev1 })).status, 401);
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev2 })).status, 200);
+  assert.equal((await post('/api/admin/trust/revoke-all', { 'X-Admin': ownerTok })).status, 200);
+  assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev2 })).status, 401);
+  assert.equal((await post('/api/admin/trust/revoke-all', { 'X-Admin': staffTok })).status, 403);
+});
