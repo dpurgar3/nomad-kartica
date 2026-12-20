@@ -33,10 +33,10 @@
 
   <div class="top">
     <div class="brand">
-      <img src="/logo-192.png" alt="NOMAd Caffe Bar logo">
+      <img src="/logo-192.png" alt="Logotip lokala" id="vLogo">
       <div>
-        <div class="name">NOMAd</div>
-        <div class="sub">Caffe Bar</div>
+        <div class="name" id="vName">NOMAd</div>
+        <div class="sub" id="vSub">Caffe Bar</div>
         <div class="addr"><svg width="13" height="13" fill="none" stroke="#D4AF5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pin"/></svg><span id="addr">Kulturni centar Ivan Rabuzin, Novi Marof</span></div>
       </div>
     </div>
@@ -45,13 +45,14 @@
 
   <!-- PRIJAVA / REGISTRACIJA -->
   <section id="vRegister" class="hidden" style="display:flex;flex-direction:column;gap:14px">
-    <h1 class="h1">Kartica vjernosti<br><span>uz svaki račun +10 bodova</span></h1>
-    <div class="notice"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
+    <div class="banner hidden" id="closedMsg" role="alert"></div>
+    <h1 class="h1">Kartica vjernosti<br><span id="hSub">uz svaki račun +10 bodova</span></h1>
+    <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     <form id="fRegister" style="display:flex;flex-direction:column;gap:12px" novalidate>
       <div class="field"><label for="rName">Ime</label><input id="rName" autocomplete="given-name" maxlength="40" required></div>
       <div class="field"><label for="rPhone">Broj mobitela</label><input id="rPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="091 234 5678" required></div>
       <div class="field"><label for="rPin">Odaberi PIN (4 znamenke)</label><input id="rPin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="new-password" required></div>
-      <label class="check"><input type="checkbox" id="rConsent"> <span>Pristajem da NOMAd Caffe Bar (Ugostiteljski obrt Artist) sprema moje ime i broj mobitela radi vođenja kartice vjernosti. Podatke ne dijelimo s drugima, a brisanje možeš zatražiti u lokalu.</span></label>
+      <label class="check"><input type="checkbox" id="rConsent"> <span id="consentTxt">Pristajem da lokal sprema moje ime i broj mobitela radi vođenja kartice vjernosti. Podatke ne dijelimo s drugima, a brisanje možeš zatražiti u lokalu.</span></label>
       <div class="err" id="rErr" role="alert"></div>
       <button class="btn" type="submit">Napravi karticu</button>
     </form>
@@ -79,36 +80,44 @@
       <div class="bar" id="cBar"></div>
       <p id="cMsg"></p>
     </div>
-    <div class="notice"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
+    <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     <button class="btn hidden" id="btnClaim"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-gift"/></svg>Preuzmi nagradu</button>
-    <button class="btn" id="btnScan"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scan"/></svg><span>Skeniraj račun · +<span class="ppr">10</span> bodova</span></button>
+    <button class="btn" id="btnScan"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scan"/></svg><span id="scanLbl">Skeniraj račun · +<span class="ppr">10</span> bodova</span></button>
+    <button class="btn hidden" id="btnQr"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-card"/></svg><span>Pokaži QR kartice konobaru</span></button>
     <button class="btn row" id="btnWifi">
       <svg width="24" height="24" fill="none" stroke="#D4AF5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-wifi"/></svg>
-      <span class="t"><b>Spoji se na Wi-Fi</b><span>Mreža: <span class="ssid">ASUS - NOMAd</span> · besplatno za goste</span></span>
+      <span class="t"><b>Spoji se na Wi-Fi</b><span>Mreža: <span class="ssid"></span> · besplatno za goste</span></span>
       <svg width="18" height="18" fill="none" stroke="#D4AF5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-next"/></svg>
     </button>
     <div class="section">Zadnji računi</div>
     <div class="list" id="cList"></div>
     <div class="section">Kako radi</div>
-    <div class="steps">
-      <div><b>1</b>Plati u NOMAd-u i uzmi račun</div>
-      <div><b>2</b><span>Fotografiraj cijeli račun: +<span class="ppr">10</span> bodova</span></div>
-      <div><b>3</b><span><span class="goal">50</span> bodova = kava + kroasan gratis</span></div>
-    </div>
+    <div class="steps" id="steps"></div>
   </section>
 
   <!-- SKENIRANJE -->
   <section id="vScan" class="hidden" style="display:flex;flex-direction:column;gap:14px">
     <div class="top"><button class="icon-btn" id="scanBack" aria-label="Natrag"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-back"/></svg></button><b style="font-size:17px">Skeniraj račun</b><span style="width:44px"></span></div>
-    <div class="notice"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
+    <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     <p class="center" style="margin:0;color:var(--soft);line-height:1.45">Fotografiraj <b style="color:var(--text)">cijeli račun</b>, od naziva lokala na vrhu do QR koda na dnu. Neka bude ravno i oštro.</p>
     <label class="btn" for="sPhoto" id="sPhotoBtn" style="cursor:pointer"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scan"/></svg><span>Fotografiraj račun</span></label>
     <input id="sPhoto" type="file" accept="image/*" capture="environment" class="hidden">
     <p class="center small hidden" id="sBusy" role="status" style="margin:0">Čitam QR kod…</p>
     <div class="err center" id="sErr" role="alert"></div>
-    <p class="small center" style="margin:0">Bodove donose samo računi iz NOMAd Caffe Bara.</p>
+    <p class="small center" style="margin:0">Bodove donose samo računi iz lokala <b class="vname">NOMAd</b>.</p>
     <p class="small center" style="margin:0">Svaki račun vrijedi jednom · najviše <span id="maxDay">1</span> račun dnevno</p>
     <p class="small center" id="ageNote" style="margin:0"></p>
+  </section>
+
+  <!-- QR KARTICE -->
+  <section id="vQr" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+    <h1 class="h1">Moj QR<br><span>pokaži pri plaćanju</span></h1>
+    <div class="qrbox">
+      <img id="qrImg" alt="QR kod moje kartice">
+      <div style="font-size:18px;font-weight:700;letter-spacing:3px;color:var(--gold-hi)">br. <span id="qrNo"></span></div>
+      <div class="center" style="font-size:14px;line-height:1.4;color:var(--soft)">Konobar skenira ovaj kod i upisuje ti bodove. Dovoljan je mobitel – nikakvu karticu ne moraš nositi.</div>
+    </div>
+    <div class="kv"><span>Bodova</span><b id="qrPts"></b></div>
   </section>
 
   <!-- BODOVI DODANI -->
@@ -128,13 +137,13 @@
   <section id="vReward" class="hidden" style="display:flex;flex-direction:column;gap:14px">
     <div id="rwNone" class="hidden">
       <h1 class="h1">Nagrade</h1>
-      <p style="color:var(--soft);line-height:1.45">Za <b style="color:var(--gold-hi)"><span class="goal">50</span> bodova</b> dobivaš <b style="color:var(--gold-hi)" class="rname">kavu + kroasan</b> na račun kuće. Trenutno imaš <b id="rwPts">0</b> bodova.</p>
-      <div class="notice"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
+      <p style="color:var(--soft);line-height:1.45">Za <b style="color:var(--gold-hi)"><span class="goal">50</span> bodova</b> dobivaš <b style="color:var(--gold-hi)" class="rname"></b>. Trenutno imaš <b id="rwPts">0</b> bodova.</p>
+      <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
       <button class="btn hidden" id="btnClaim2" style="margin-top:14px">Preuzmi nagradu</button>
     </div>
     <div id="rwHave" class="hidden" style="display:flex;flex-direction:column;gap:14px">
       <div><div class="small" style="color:var(--soft)">Tvoja nagrada je spremna</div>
-      <h1 class="h1">Kava + kroasan<br><span>na račun kuće</span></h1></div>
+      <h1 class="h1 rname" style="color:var(--text)"></h1></div>
       <div class="reward">
         <img id="rwQr" alt="QR kod nagrade">
         <div class="code" id="rwCode"></div>
@@ -142,7 +151,7 @@
       </div>
       <div class="kv"><span>Uključeno</span><b class="rname"></b></div>
       <div class="kv"><span>Vrijedi do</span><b id="rwExp"></b></div>
-      <div class="notice"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
+      <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     </div>
   </section>
 
@@ -151,29 +160,32 @@
     <h1 class="h1">Profil</h1>
     <div class="kv"><span>Ime</span><b id="pName"></b></div>
     <div class="kv"><span>Broj kartice</span><b id="pNo"></b></div>
-    <p class="small">Za brisanje kartice i podataka javi se konobaru ili na e-mail artistdrazen@gmail.com.</p>
+    <p class="small" id="delTxt">Za brisanje kartice i podataka javi se konobaru.</p>
     <button class="btn ghost" id="btnLogout">Odjava s ovog mobitela</button>
   </section>
 </div>
 
 <nav class="tabs hidden" id="tabs"><div class="in">
   <button data-tab="vCard" class="on"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-card"/></svg>Kartica</button>
-  <button data-tab="vScan"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scan"/></svg>Skeniraj</button>
+  <button data-tab="vScan" id="tabScan"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scan"/></svg>Skeniraj</button>
+  <button data-tab="vQr" id="tabQr" class="hidden"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pin"/></svg>Moj QR</button>
   <button data-tab="vReward"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-gift"/></svg>Nagrade</button>
 </div></nav>
 
 <div class="sheet-bg hidden" id="wifiSheet" role="dialog" aria-modal="true" aria-labelledby="wifiTitle">
   <div class="sheet">
     <div style="display:flex;align-items:center;gap:10px"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wifi"/></svg><b id="wifiTitle" style="font-size:20px">Wi-Fi za goste</b></div>
-    <div class="kv"><span>Mreža</span><b class="ssid">ASUS - NOMAd</b></div>
+    <div class="kv"><span>Mreža</span><b class="ssid"></b></div>
     <div><div class="small" style="margin-bottom:6px">Lozinka</div><div class="pw"><span id="wifiPw"></span></div></div>
     <button class="btn" id="wifiCopy">Kopiraj lozinku</button>
-    <p class="small" style="margin:0;line-height:1.45">Otvori <b>Postavke → Wi-Fi</b>, odaberi mrežu <b class="ssid">ASUS - NOMAd</b> i zalijepi lozinku.</p>
+    <p class="small" style="margin:0;line-height:1.45">Otvori <b>Postavke → Wi-Fi</b>, odaberi mrežu <b class="ssid"></b> i zalijepi lozinku.</p>
     <button class="btn ghost" id="wifiClose">Zatvori</button>
   </div>
 </div>
 
+<script src="/venue.js"></script>
 <script src="/vendor/jsQR.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
+
