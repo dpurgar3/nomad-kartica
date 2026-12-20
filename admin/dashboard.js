@@ -1,4 +1,4 @@
-// NOMAd kartica vjernosti – vlasnički admin panel (samo ADMIN_PIN)
+// Kartica vjernosti – vlasnički admin panel (samo vlasnik lokala; sve brojke vrijede samo za jedan lokal)
 'use strict';
 
 const TZ = 'Europe/Zagreb';
@@ -28,11 +28,11 @@ function normName(n) { return String(n || '').normalize('NFD').replace(/[̀-ͯ]/
 function csvCell(v) { const s = v == null ? '' : String(v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
 // Sve brojke se računaju u JS-u iz sirovih redaka (mala baza), da dani/sati budu točni po zagrebačkom vremenu.
-function loadAll(db) {
-  const users = db.prepare('SELECT id, name, phone, points, created_at FROM users').all();
-  const receipts = db.prepare('SELECT id, user_id, receipt_time, amount_cents, points, created_at FROM receipts').all();
-  const adjustments = db.prepare('SELECT id, user_id, points, note, staff, created_at FROM adjustments').all();
-  const rewards = db.prepare('SELECT id, code, user_id, name, status, expires_at, redeemed_at, redeemed_by, created_at FROM rewards').all();
+function loadAll(db, venueId) {
+  const users = db.prepare('SELECT id, name, phone, points, created_at FROM users WHERE venue_id=?').all(venueId);
+  const receipts = db.prepare('SELECT id, user_id, receipt_time, amount_cents, points, created_at, raw FROM receipts WHERE venue_id=?').all(venueId);
+  const adjustments = db.prepare('SELECT id, user_id, points, note, staff, created_at FROM adjustments WHERE venue_id=?').all(venueId);
+  const rewards = db.prepare('SELECT id, code, user_id, name, status, expires_at, redeemed_at, redeemed_by, created_at FROM rewards WHERE venue_id=?').all(venueId);
   for (const r of [...users, ...receipts, ...adjustments, ...rewards]) r._at = toDate(r.created_at);
   for (const r of rewards) { r._exp = toDate(r.expires_at); r._red = toDate(r.redeemed_at); }
   return { users, receipts, adjustments, rewards };
@@ -44,10 +44,10 @@ function rewardState(r, now) {
   return 'aktivna';
 }
 
-function buildDashboard(db, cfg, staffNames, q) {
+function buildDashboard(db, venueId, cfg, staffNames, ownerNames, q) {
   const now = new Date();
   const today = zgDay(now);
-  const { users, receipts, adjustments, rewards } = loadAll(db);
+  const { users, receipts, adjustments, rewards } = loadAll(db, venueId);
   let from = /^\d{4}-\d{2}-\d{2}$/.test(q.od || '') ? q.od : addDays(today, -29);
   let to = /^\d{4}-\d{2}-\d{2}$/.test(q.do || '') ? q.do : today;
   if (q.od === 'sve') {
@@ -58,6 +58,7 @@ function buildDashboard(db, cfg, staffNames, q) {
   if (daysBetween(from, to) > 730) from = addDays(to, -730);
   const inRange = d => { if (!d) return false; const k = zgDay(d); return k >= from && k <= to; };
   const staffSet = new Set(staffNames.map(normName));
+  const ownerSet = new Set(ownerNames.map(normName));
   const isStaff = u => staffSet.has(normName(u.name));
   const userById = new Map(users.map(u => [u.id, u]));
 
@@ -89,7 +90,7 @@ function buildDashboard(db, cfg, staffNames, q) {
   for (const r of rewards) rewardStates[rewardState(r, now)]++;
 
   const totalPointsOut = users.reduce((s, u) => s + u.points, 0);
-  const nearReward = users.filter(u => u.points >= cfg.rewardPoints - cfg.pointsPerReceipt && u.points < cfg.rewardPoints).length;
+  const nearReward = users.filter(u => u.points >= cfg.rewardPoints - Math.max(1, cfg.pointsMode === 'euro' ? cfg.pointsPerEuro * 3 : cfg.pointsPerReceipt) && u.points < cfg.rewardPoints).length;
   const canClaim = users.filter(u => u.points >= cfg.rewardPoints).length;
   const inactive30 = users.filter(u => { const p = per.get(u.id); return p.receipts > 0 && daysBetween(zgDay(p.lastVisit), today) > 30; }).length;
   const neverScanned = users.filter(u => per.get(u.id).receipts === 0).length;
@@ -121,7 +122,7 @@ function buildDashboard(db, cfg, staffNames, q) {
     if (u && isStaff(u)) alerts.push({ at: a.created_at, text: `${a.staff || '?'} je dao/la ${a.points} bodova kartici osoblja (${u.name}).` });
     if (Math.abs(a.points) >= 50) alerts.push({ at: a.created_at, text: `Velika ručna promjena: ${a.points > 0 ? '+' : ''}${a.points} bodova za ${u ? u.name : '?'} (${a.staff || '?'}).` });
   }
-  for (const r of RD) { const u = userById.get(r.user_id); if (u && isStaff(u) && r.redeemed_by !== 'Dražen') alerts.push({ at: r.redeemed_at, text: `Nagradu člana osoblja (${u.name}) potvrdio/la ${r.redeemed_by || '?'}.` }); }
+  for (const r of RD) { const u = userById.get(r.user_id); if (u && isStaff(u) && !ownerSet.has(normName(r.redeemed_by))) alerts.push({ at: r.redeemed_at, text: `Nagradu člana osoblja (${u.name}) potvrdio/la ${r.redeemed_by || '?'}.` }); }
   const manualShare = (A.filter(a => a.points > 0).length) / Math.max(1, R.length + A.filter(a => a.points > 0).length);
   if (A.length >= 5 && manualShare > 0.3) alerts.push({ at: null, text: `Ručnih dodavanja bodova je ${Math.round(manualShare * 100)} % od svih dodavanja – provjeri zašto računi nisu skenirani.` });
   alerts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
@@ -147,7 +148,7 @@ function buildDashboard(db, cfg, staffNames, q) {
   const feed = [];
   const nm = id => (userById.get(id) || {}).name || '?';
   for (const u of users) feed.push({ at: u._at, type: 'gost', text: `Nova kartica: ${u.name} (${cardNo(u.id)})` });
-  for (const r of receipts) feed.push({ at: r._at, type: 'račun', text: `${nm(r.user_id)} skenirao/la račun${r.amount_cents ? ' ' + (r.amount_cents / 100).toFixed(2).replace('.', ',') + ' €' : ''} · +${r.points}` });
+  for (const r of receipts) feed.push({ at: r._at, type: 'račun', text: `${nm(r.user_id)} ${String(r.raw || '').startsWith('staff:') ? 'dobio/la posjet (potvrdio/la ' + String(r.raw).slice(6) + ')' : 'skenirao/la račun'}${r.amount_cents ? ' ' + (r.amount_cents / 100).toFixed(2).replace('.', ',') + ' €' : ''} · +${r.points}` });
   for (const a of adjustments) feed.push({ at: a._at, type: 'ručno', text: `${a.staff || '?'}: ${a.points > 0 ? '+' : ''}${a.points} bodova za ${nm(a.user_id)}${a.note ? ' – ' + a.note : ''}` });
   for (const r of rewards) {
     feed.push({ at: r._at, type: 'nagrada', text: `${nm(r.user_id)} je uzeo/la nagradu (${r.code})` });
@@ -157,8 +158,9 @@ function buildDashboard(db, cfg, staffNames, q) {
 
   return {
     generated: now.toISOString(), from, to, today,
-    rules: { pointsPerReceipt: cfg.pointsPerReceipt, rewardPoints: cfg.rewardPoints, rewardName: cfg.rewardName,
-      rewardValidDays: cfg.rewardValidDays, maxReceiptsPerDay: cfg.maxReceiptsPerDay, receiptMaxAgeMinutes: cfg.receiptMaxAgeMinutes },
+    rules: { pointsPerReceipt: cfg.pointsPerReceipt, pointsPerEuro: cfg.pointsPerEuro, pointsMode: cfg.pointsMode, proofMode: cfg.proofMode,
+      rewardPoints: cfg.rewardPoints, rewardName: cfg.rewardName, rewardValidDays: cfg.rewardValidDays,
+      maxReceiptsPerDay: cfg.maxReceiptsPerDay, receiptMaxAgeMinutes: cfg.receiptMaxAgeMinutes },
     totals: {
       guests: users.length, guestsStaff: users.filter(isStaff).length, scans: receipts.length, rewards: rewards.length,
       rewardStates, pointsOutstanding: totalPointsOut, canClaim, nearReward, inactive30, neverScanned,
@@ -182,28 +184,29 @@ function buildDashboard(db, cfg, staffNames, q) {
   };
 }
 
-function guestDetail(db, id) {
-  const u = db.prepare('SELECT id, name, phone, points, created_at FROM users WHERE id=?').get(id);
+function guestDetail(db, venueId, id) {
+  const u = db.prepare('SELECT id, name, phone, points, created_at FROM users WHERE id=? AND venue_id=?').get(id, venueId);
   if (!u) return null;
   const rows = db.prepare(`
-    SELECT 'račun' AS type, points, created_at AS at, amount_cents, NULL AS note, NULL AS staff FROM receipts WHERE user_id=?
+    SELECT CASE WHEN raw LIKE 'staff:%' THEN 'posjet' ELSE 'račun' END AS type, points, created_at AS at, amount_cents, NULL AS note, CASE WHEN raw LIKE 'staff:%' THEN substr(raw, 7) ELSE NULL END AS staff FROM receipts WHERE user_id=?
     UNION ALL SELECT 'ručno', points, created_at, NULL, note, staff FROM adjustments WHERE user_id=?
     ORDER BY at DESC LIMIT 200`).all(id, id);
   const rewards = db.prepare('SELECT code, name, status, expires_at, redeemed_at, redeemed_by, created_at FROM rewards WHERE user_id=? ORDER BY id DESC').all(id);
   return { cardNo: cardNo(u.id), name: u.name, phone: u.phone, points: u.points, createdAt: u.created_at, history: rows, rewards };
 }
 
-function mount(app, { db, cfg, adminAuth, staffNames }) {
+function mount(app, { db, adminAuth, getCfg, staffNamesOf, ownerNamesOf }) {
   const owner = (req, res, next) => (req.staff && req.staff.owner ? next() : res.status(403).json({ error: 'Admin panel je samo za vlasnika.' }));
+  const build = req => buildDashboard(db, req.staff.venueId, getCfg(req.staff.venueId), staffNamesOf(req.staff.venueId), ownerNamesOf(req.staff.venueId), req.query);
   app.get(['/a', '/A'], (req, res) => res.redirect(302, '/admin'));
-  app.get('/api/admin/dashboard', adminAuth, owner, (req, res) => res.json(buildDashboard(db, cfg, staffNames, req.query)));
+  app.get('/api/admin/dashboard', adminAuth, owner, (req, res) => res.json(build(req)));
   app.get('/api/admin/guest/:id', adminAuth, owner, (req, res) => {
-    const g = guestDetail(db, parseInt(req.params.id, 10) || 0);
+    const g = guestDetail(db, req.staff.venueId, parseInt(req.params.id, 10) || 0);
     if (!g) return res.status(404).json({ error: 'Gost nije pronađen.' });
     res.json(g);
   });
   app.get('/api/admin/export/:what.csv', adminAuth, owner, (req, res) => {
-    const d = buildDashboard(db, cfg, staffNames, req.query);
+    const d = build(req);
     let head, rows;
     if (req.params.what === 'gosti') {
       head = ['Kartica', 'Ime', 'Mobitel', 'Bodovi', 'Računa', 'Iznos računa (€)', 'Nagrada', 'Iskorišteno', 'Zadnji posjet', 'Registriran', 'Osoblje'];
@@ -213,8 +216,8 @@ function mount(app, { db, cfg, adminAuth, staffNames }) {
       head = ['Kod', 'Gost', 'Kartica', 'Nagrada', 'Stanje', 'Uzeta', 'Vrijedi do', 'Iskorištena', 'Poslužio/la'];
       rows = d.rewards.map(r => [r.code, r.guest, r.cardNo, r.name, r.state, r.createdAt, r.expiresAt, r.redeemedAt || '', r.redeemedBy || '']);
     } else return res.status(404).end();
-    const body = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
-    res.set('Content-Disposition', `attachment; filename="nomad-${req.params.what}-${d.today}.csv"`);
+    const body = '\uFEFF' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
+    res.set('Content-Disposition', `attachment; filename="kartica-${req.params.what}-${d.today}.csv"`);
     res.type('text/csv; charset=utf-8').send(body);
   });
 }
