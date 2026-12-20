@@ -49,6 +49,16 @@ if ((!CFG.adminPin || CFG.adminPin.length < 4) && !CFG.staff.length) {
 fs.mkdirSync(path.dirname(CFG.dbFile), { recursive: true });
 const db = new Database(CFG.dbFile);
 db.pragma('journal_mode = WAL');
+// Sigurnosna kopija stare baze prije prve nadogradnje na više lokala (napravi se samo jednom).
+try {
+  const has = (t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
+  const bak = CFG.dbFile + '.prije-vise-lokala.bak';
+  if (has('users') && !has('venues') && !fs.existsSync(bak)) {
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    fs.copyFileSync(CFG.dbFile, bak);
+    console.log('Sigurnosna kopija baze spremljena prije nadogradnje.');
+  }
+} catch (e) { console.warn('Sigurnosna kopija baze nije uspjela:', e.message); }
 db.exec(`CREATE TABLE IF NOT EXISTS obavijesti (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   tekst TEXT NOT NULL,
