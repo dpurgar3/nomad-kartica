@@ -2,8 +2,10 @@
 (function () {
   const $ = id => document.getElementById(id);
   const TZ = 'Europe/Zagreb';
+  let venue = null;
+  const TKEY = window.NMD_VENUE ? 'nomadAdmin:' + window.NMD_VENUE : 'nomadAdmin';
   let token = null, D = null, range = { d: '30' }, gFilter = 'all', rFilter = 'all', gSort = { k: 'receipts', dir: -1 };
-  try { token = sessionStorage.getItem('nomadAdmin'); } catch {}
+  try { token = sessionStorage.getItem(TKEY); } catch {}
 
   // ---------- pomoćne ----------
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,15 +18,15 @@
   const shortDay = k => { const [, m, d] = k.split('-'); return `${+d}.${+m}.`; };
   const ago = s => { const d = toDate(s); if (!d) return 'nikad'; const n = Math.floor((Date.now() - d) / 86400e3); return n <= 0 ? 'danas' : n === 1 ? 'jučer' : `prije ${n} d`; };
 
-  async function api(path, body) {
-    const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Admin': token || '' }, body: body ? JSON.stringify(body) : undefined });
+  async function api(path, body, method) {
+    const res = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', 'X-Admin': token || '' }, body: body ? JSON.stringify(body) : undefined });
     let data = {}; try { data = await res.json(); } catch {}
     if (res.status === 401 && path !== '/api/admin/login') logout();
     if (!res.ok) throw Object.assign(new Error(data.error || 'Greška.'), { status: res.status });
     return data;
   }
   function logout() {
-    token = null; try { sessionStorage.removeItem('nomadAdmin'); } catch {}
+    token = null; try { sessionStorage.removeItem(TKEY); } catch {}
     $('aMain').classList.add('hidden'); $('btnOut').classList.add('hidden'); $('aLogin').classList.remove('hidden');
   }
   function query() {
@@ -46,7 +48,21 @@
       if (e.status === 403) logout();
     }
   }
-  async function enter() { $('aLogin').classList.add('hidden'); $('aMain').classList.remove('hidden'); $('btnOut').classList.remove('hidden'); load(); }
+  async function enter() {
+    $('aLogin').classList.add('hidden'); $('aMain').classList.remove('hidden'); $('btnOut').classList.remove('hidden');
+    try { const me = await api('/api/admin/me'); venue = me.venue || null; brand(); } catch {}
+    load();
+    if (window.NMD_SETTINGS) window.NMD_SETTINGS.open();
+  }
+  function brand() {
+    if (!venue) return;
+    document.title = venue.name + ' – admin';
+    $('vName').textContent = venue.name;
+    if (window.NMD_VENUE) $('vLogo').src = '/api/venue/icon.png?v=' + encodeURIComponent(window.NMD_VENUE) + '&s=192';
+    const st = $('vState');
+    const msg = venue.state === 'trial' ? `Probno razdoblje: još ${venue.trialDaysLeft} dana.` : venue.state === 'expired' ? 'Probno razdoblje je isteklo – novi bodovi i nove kartice su blokirani.' : venue.state === 'suspended' ? 'Kartica ovog lokala je isključena.' : '';
+    st.textContent = msg; st.classList.toggle('hidden', !msg); st.className = 'alert' + (msg ? '' : ' hidden');
+  }
 
   // ---------- grafovi (SVG) ----------
   function bars(series, labels, { h = 180, colors, labelEvery, tip } = {}) {
@@ -79,7 +95,7 @@
     // upozorenja
     $('alerts').innerHTML = D.alerts.slice(0, 5).map(a => `<div class="alert">⚠ ${esc(a.text)}${a.at ? ` <span class="small">· ${dt(a.at)}</span>` : ''}</div>`).join('');
     $('kPeriod').innerHTML = [
-      kpi(num(p.scans), 'skeniranih računa', `${p.scansPerActiveGuest.toFixed(1).replace('.', ',')} po aktivnom gostu`),
+      kpi(num(p.scans), 'posjeta (računa)', `${p.scansPerActiveGuest.toFixed(1).replace('.', ',')} po aktivnom gostu`),
       kpi(num(p.activeGuests), 'aktivnih gostiju', `${num(p.returningGuests)} povratnih`),
       kpi(num(p.newGuests), 'novih kartica'),
       kpi(num(p.rewardsRedeemed), 'posluženih nagrada', `${num(p.rewardsClaimed)} uzeto u aplikaciji`),
@@ -90,7 +106,7 @@
     ].join('');
     $('kTotal').innerHTML = [
       kpi(num(t.guests), 'gostiju s karticom', t.guestsStaff ? `od toga ${t.guestsStaff} osoblje` : ''),
-      kpi(num(t.scans), 'računa ukupno', eur(t.amountCents)),
+      kpi(num(t.scans), 'posjeta ukupno', eur(t.amountCents)),
       kpi(num(rs['iskorištena']), 'nagrada posluženo', `${pct(t.redemptionRate)} od ${num(t.rewards)} uzetih`),
       kpi(num(rs.aktivna), 'aktivnih kodova', 'čekaju posluživanje'),
       kpi(num(rs.istekla), 'isteklih nagrada'),
@@ -108,23 +124,26 @@
     // lijevak
     const gs = D.guests, rp = D.rules.rewardPoints;
     const f = [
-      ['registrirano', gs.length], ['skeniralo barem 1×', gs.filter(g => g.receipts >= 1).length],
-      ['vratilo se (2+ računa)', gs.filter(g => g.receipts >= 2).length], [`skupilo ${rp} bodova`, gs.filter(g => g.earned >= rp).length],
+      ['registrirano', gs.length], ['imalo barem 1 posjet', gs.filter(g => g.receipts >= 1).length],
+      ['vratilo se (2+ posjeta)', gs.filter(g => g.receipts >= 2).length], [`skupilo ${rp} bodova`, gs.filter(g => g.earned >= rp).length],
       ['uzelo nagradu', gs.filter(g => g.rewards > 0).length], ['iskoristilo nagradu', gs.filter(g => g.redeemed > 0).length],
     ];
     const fmax = Math.max(1, f[0][1]);
     $('funnel').innerHTML = f.map(([l, v]) => `<div class="row"><span>${esc(l)}</span><div style="width:${Math.round(v / fmax * 60)}%"></div><b>${num(v)}</b><span class="small" style="width:auto">${pct(v / fmax)}</span></div>`).join('');
     const r = D.rules;
-    $('rules').innerHTML = [
-      ['Bodova po računu', r.pointsPerReceipt], ['Bodova za nagradu', r.rewardPoints], ['Nagrada', r.rewardName],
-      ['Vrijedi', r.rewardValidDays + ' dana'], ['Računa dnevno po gostu', r.maxReceiptsPerDay], ['Najstariji račun', r.receiptMaxAgeMinutes >= 60 ? (r.receiptMaxAgeMinutes / 60) + ' h' : r.receiptMaxAgeMinutes + ' min'],
-    ].map(([a, b]) => `<div class="item"><div class="a">${esc(a)}</div><div class="p">${esc(b)}</div></div>`).join('');
+    const proofTxt = { receipt: 'skenirani račun', staff: 'QR kartice (osoblje potvrđuje)', both: 'račun ili QR kartice' }[r.proofMode] || r.proofMode;
+    const rows = [['Dokaz posjeta', proofTxt]];
+    rows.push(r.pointsMode === 'euro' ? ['Bodova po euru', r.pointsPerEuro] : ['Bodova po računu/posjetu', r.pointsPerReceipt]);
+    rows.push(['Bodova za nagradu', r.rewardPoints], ['Nagrada', r.rewardName], ['Vrijedi', r.rewardValidDays + ' dana'], ['Posjeta dnevno po gostu', r.maxReceiptsPerDay]);
+    if (r.proofMode !== 'staff') rows.push(['Najstariji račun', r.receiptMaxAgeMinutes >= 60 ? (r.receiptMaxAgeMinutes / 60) + ' h' : r.receiptMaxAgeMinutes + ' min']);
+    if (r.minReceiptCents) rows.push(['Najmanji iznos', eur(r.minReceiptCents)]);
+    $('rules').innerHTML = rows.map(([a, b]) => `<div class="item"><div class="a">${esc(a)}</div><div class="p">${esc(b)}</div></div>`).join('');
     renderGuests(); renderRewards(); renderStaff(); renderFeed();
   }
 
   function renderGuests() {
     const q = $('gSearch').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const rp = D.rules.rewardPoints, pp = D.rules.pointsPerReceipt;
+    const rp = D.rules.rewardPoints, pp = D.rules.pointsMode === 'euro' ? Math.max(1, Math.ceil(rp * 0.1)) : D.rules.pointsPerReceipt;
     let list = D.guests.filter(g => {
       if (gFilter === 'claim' && g.points < rp) return false;
       if (gFilter === 'near' && !(g.points >= rp - pp * 2 && g.points < rp)) return false;
@@ -165,7 +184,7 @@
   }
 
   function renderFeed() {
-    const ic = { gost: '🆕', 'račun': '🧾', 'ručno': '✍', nagrada: '🎁', 'iskorišteno': '☕' };
+    const ic = { gost: '🆕', 'račun': '🧾', posjet: '✅', 'ručno': '✍', nagrada: '🎁', 'iskorišteno': '☕' };
     $('feed').innerHTML = D.feed.map(f => `<div class="it"><time>${dt(f.at)}</time><div>${ic[f.type] || ''} ${esc(f.text)}</div></div>`).join('') || '<div class="empty">Još nema aktivnosti.</div>';
   }
 
@@ -175,7 +194,7 @@
       const g = await api('/api/admin/guest/' + id);
       $('sheet').innerHTML = `<div class="hd"><div><div class="label">Kartica ${g.cardNo}</div><div style="font-size:20px;font-weight:700">${esc(g.name)}</div><div class="small"><a href="tel:${esc(g.phone)}">${esc(g.phone)}</a> · član od ${dd(g.createdAt)}</div></div><div class="kpi"><b>${g.points}</b><span>bodova</span></div></div>` +
         `<div class="label">Nagrade</div>` + (g.rewards.length ? g.rewards.map(r => `<div class="kv"><span style="font-family:monospace">${esc(r.code)}</span><b>${r.status === 'redeemed' ? 'poslužena ' + dt(r.redeemed_at) + (r.redeemed_by ? ' · ' + esc(r.redeemed_by) : '') : 'vrijedi do ' + dd(r.expires_at)}</b></div>`).join('') : '<div class="empty">Još nije uzeo/la nagradu.</div>') +
-        `<div class="label">Povijest bodova</div><div class="list">` + (g.history.length ? g.history.map(h => `<div class="item"><div><div class="a">${h.type === 'račun' ? 'Račun' + (h.amount_cents ? ' ' + eur(h.amount_cents) : '') : 'Ručno – ' + esc(h.staff || '?')}</div><div class="b">${dt(h.at)}${h.note ? ' · ' + esc(h.note) : ''}</div></div><div class="p">${h.points > 0 ? '+' : ''}${h.points}</div></div>`).join('') : '<div class="empty">Nema skeniranih računa.</div>') + '</div>' +
+        `<div class="label">Povijest bodova</div><div class="list">` + (g.history.length ? g.history.map(h => `<div class="item"><div><div class="a">${h.type === 'račun' ? 'Račun' + (h.amount_cents ? ' ' + eur(h.amount_cents) : '') : h.type === 'posjet' ? 'Posjet' + (h.amount_cents ? ' ' + eur(h.amount_cents) : '') + ' – ' + esc(h.staff || '?') : 'Ručno – ' + esc(h.staff || '?')}</div><div class="b">${dt(h.at)}${h.note ? ' · ' + esc(h.note) : ''}</div></div><div class="p">${h.points > 0 ? '+' : ''}${h.points}</div></div>`).join('') : '<div class="empty">Nema posjeta.</div>') + '</div>' +
         '<button class="btn ghost" id="mClose" type="button">Zatvori</button>';
       $('mClose').onclick = () => $('modal').classList.add('hidden');
     } catch (e) { $('sheet').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
@@ -186,7 +205,7 @@
       const res = await fetch(`/api/admin/export/${what}.csv?` + query(), { headers: { 'X-Admin': token || '' } });
       if (!res.ok) throw new Error('Izvoz nije uspio.');
       const url = URL.createObjectURL(await res.blob()), a = document.createElement('a');
-      a.href = url; a.download = `nomad-${what}-${D ? D.today : 'izvoz'}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      a.href = url; a.download = `kartica-${what}-${D ? D.today : 'izvoz'}.csv`; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) { $('mErr').textContent = e.message; }
   }
@@ -194,10 +213,11 @@
   // ---------- događaji ----------
   $('fAdmin').addEventListener('submit', async ev => {
     ev.preventDefault(); $('aErr').textContent = '';
-    try { const r = await api('/api/admin/login', { pin: $('aPin').value }); token = r.token; try { sessionStorage.setItem('nomadAdmin', token); } catch {} $('aPin').value = ''; enter(); }
+    try { const r = await api('/api/admin/login', { pin: $('aPin').value }); token = r.token; try { sessionStorage.setItem(TKEY, token); } catch {} $('aPin').value = ''; enter(); }
     catch (e) { $('aErr').textContent = e.message; }
   });
   $('btnOut').onclick = logout;
+  window.NMD_ADMIN = { api: (p, b, m) => api(p, b, m), esc, getVenue: () => venue, setVenue: v => { venue = v; brand(); }, reload: () => load() };
   document.querySelector('.tabs').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
@@ -227,5 +247,6 @@
   window.addEventListener('appinstalled', () => $('btnInstall').classList.add('hidden'));
   $('btnInstall').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice.catch(() => {}); installEv = null; $('btnInstall').classList.add('hidden'); };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  if (token) enter();
+  if (token) setTimeout(enter, 0);
 })();
+
