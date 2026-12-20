@@ -1,15 +1,22 @@
 'use strict';
 (function () {
   const $ = id => document.getElementById(id);
-  const VIEWS = ['vRegister', 'vLogin', 'vCard', 'vScan', 'vDone', 'vReward', 'vProfile'];
-  let cfg = { pointsPerReceipt: 10, rewardPoints: 50, rewardName: 'Velika kava s mlijekom + kroasan', wifiSsid: 'ASUS - NOMAd', wifiPassword: '', maxReceiptsPerDay: 1, receiptMaxAgeMinutes: 30 };
+  const VIEWS = ['vRegister', 'vLogin', 'vCard', 'vScan', 'vQr', 'vDone', 'vReward', 'vProfile'];
+  const SLUG = window.NMD_VENUE || '';
+  let cfg = { name: '', legalName: '', oib: '', tagline: '', address: '', contactEmail: '', accent: '', state: 'active', proofMode: 'receipt', pointsMode: 'receipt',
+    pointsPerReceipt: 10, pointsPerEuro: 5, rewardPoints: 50, rewardName: 'Nagrada', wifiSsid: '', wifiPassword: '', maxReceiptsPerDay: 1, receiptMaxAgeMinutes: 30 };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const usesReceipt = () => cfg.proofMode !== 'staff';
+  const usesStaff = () => cfg.proofMode !== 'receipt';
   let me = null;
   let scanner = null, scanBusy = false;
 
+  // prijava se pamti zasebno za svaki lokal (zadani lokal zadržava stari ključ)
+  const KEY = SLUG ? 'nomadToken:' + SLUG : 'nomadToken';
   const store = {
-    get() { try { return localStorage.getItem('nomadToken'); } catch { return null; } },
-    set(t) { try { localStorage.setItem('nomadToken', t); } catch {} },
-    clear() { try { localStorage.removeItem('nomadToken'); } catch {} },
+    get() { try { return localStorage.getItem(KEY); } catch { return null; } },
+    set(t) { try { localStorage.setItem(KEY, t); } catch {} },
+    clear() { try { localStorage.removeItem(KEY); } catch {} },
   };
 
   async function api(path, opts = {}) {
@@ -58,11 +65,18 @@
     el.innerHTML = '';
     for (let i = 0; i < 5; i++) { const s = document.createElement('i'); if (pts >= per * (i + 1)) s.className = 'on'; el.appendChild(s); }
   }
+  // 1 račun, 2–4 računa, 5+ računa (isto za posjete)
+  function plural(n, one, few, many) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? one : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many); }
   function progressMsg(pts) {
+    const reward = '<b>' + esc(cfg.rewardName) + '</b>';
     if (pts >= cfg.rewardPoints) return 'Imaš dovoljno bodova za <b>nagradu</b>! Preuzmi je i pokaži konobaru.';
-    const left = Math.ceil((cfg.rewardPoints - pts) / cfg.pointsPerReceipt);
-    const word = left === 1 ? 'račun' : (left >= 2 && left <= 4 ? 'računa' : 'računa');
-    return `Još <b>${left} ${word}</b> do nagrade: <b>kava + kroasan</b> gratis`;
+    if (cfg.pointsMode === 'euro') {
+      const left = cfg.rewardPoints - pts;
+      return `Još <b>${left} ${plural(left, 'bod', 'boda', 'bodova')}</b> do nagrade: ${reward}`;
+    }
+    const left = Math.ceil((cfg.rewardPoints - pts) / Math.max(1, cfg.pointsPerReceipt));
+    const word = usesReceipt() ? plural(left, 'račun', 'računa', 'računa') : plural(left, 'posjet', 'posjeta', 'posjeta');
+    return `Još <b>${left} ${word}</b> do nagrade: ${reward}`;
   }
 
   function renderCard() {
@@ -75,17 +89,18 @@
     $('btnClaim').classList.toggle('hidden', me.points < cfg.rewardPoints && !me.rewards.length);
     $('btnClaim').lastChild.textContent = me.rewards.length ? 'Pokaži nagradu' : 'Preuzmi nagradu';
     const list = $('cList'); list.innerHTML = '';
-    if (!me.recent.length) { list.innerHTML = '<div class="empty">Još nema skeniranih računa.</div>'; }
+    if (!me.recent.length) { list.innerHTML = '<div class="empty">Još nema ' + (usesReceipt() ? 'skeniranih računa' : 'posjeta') + '.</div>'; }
     me.recent.forEach(r => {
       const row = document.createElement('div'); row.className = 'item';
       const a = document.createElement('div');
-      const t1 = document.createElement('div'); t1.className = 'a'; t1.textContent = r.kind === 'račun' ? ('Račun' + (r.amount_cents != null ? ' · ' + euro(r.amount_cents) : '')) : 'Bodovi od osoblja';
+      const t1 = document.createElement('div'); t1.className = 'a'; t1.textContent = r.kind === 'račun' ? ('Račun' + (r.amount_cents != null ? ' · ' + euro(r.amount_cents) : '')) : r.kind === 'posjet' ? ('Posjet' + (r.amount_cents != null ? ' · ' + euro(r.amount_cents) : '')) : 'Bodovi od osoblja';
       const t2 = document.createElement('div'); t2.className = 'b'; t2.textContent = fmtDate(r.at);
       a.append(t1, t2);
       const p = document.createElement('div'); p.className = 'p'; p.textContent = (r.points > 0 ? '+' : '') + r.points;
       row.append(a, p); list.appendChild(row);
     });
     $('pName').textContent = me.name; $('pNo').textContent = me.cardNo;
+    $('qrImg').src = '/api/card/' + encodeURIComponent(me.cardNo) + '/qr.svg'; $('qrNo').textContent = me.cardNo; $('qrPts').textContent = me.points;
   }
 
   function renderReward() {
@@ -102,11 +117,23 @@
     }
   }
 
+  function shade(hex, f) { // f>0 posvijetli prema bijeloj, f<0 potamni
+    const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))));
+    return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  }
   function applyCfg() {
-    document.querySelectorAll('.goal').forEach(e => e.textContent = cfg.rewardPoints);
-    document.querySelectorAll('.ppr').forEach(e => e.textContent = cfg.pointsPerReceipt);
-    document.querySelectorAll('.ssid').forEach(e => e.textContent = cfg.wifiSsid);
-    document.querySelectorAll('.rname').forEach(e => e.textContent = cfg.rewardName);
+    const set = (sel, t) => document.querySelectorAll(sel).forEach(e => e.textContent = t);
+    if (/^#[0-9a-fA-F]{6}$/.test(cfg.accent || '')) {
+      const r = document.documentElement.style;
+      r.setProperty('--gold', cfg.accent); r.setProperty('--gold-hi', shade(cfg.accent, 0.4)); r.setProperty('--gold-dim', shade(cfg.accent, -0.4));
+    }
+    document.title = (cfg.name || 'Kartica') + ' – kartica vjernosti';
+    set('#vName', cfg.name); set('#vSub', cfg.tagline); $('vSub').classList.toggle('hidden', !cfg.tagline); set('.vname', cfg.name);
+    if (SLUG) $('vLogo').src = '/api/venue/icon.png?v=' + encodeURIComponent(SLUG) + '&s=192&t=' + encodeURIComponent(cfg.logoUrl || '');
+    else if (cfg.logoUrl) $('vLogo').src = cfg.logoUrl;
+    $('addr').parentNode.classList.toggle('hidden', !cfg.address);
+    if (cfg.address) $('addr').textContent = cfg.address;
+    set('.goal', cfg.rewardPoints); set('.ppr', cfg.pointsPerReceipt); set('.ssid', cfg.wifiSsid); set('.rname', cfg.rewardName);
     $('maxDay').textContent = cfg.maxReceiptsPerDay;
     const ageMin = cfg.receiptMaxAgeMinutes || 30;
     const ageTxt = ageMin % 60 === 0
@@ -114,9 +141,31 @@
       : ageMin + (ageMin === 1 ? ' minutu' : (ageMin >= 2 && ageMin <= 4 ? ' minute' : ' minuta'));
     const ageEl = $('ageNote');
     if (ageEl) ageEl.innerHTML = 'Račun vrijedi <b>' + ageTxt + '</b> od izdavanja.';
-    if (cfg.address) $('addr').textContent = cfg.address;
     $('wifiPw').textContent = cfg.wifiPassword || 'Pitaj konobara';
     $('wifiCopy').classList.toggle('hidden', !cfg.wifiPassword);
+    $('btnWifi').classList.toggle('hidden', !cfg.wifiSsid);
+    // privola: tko je voditelj podataka
+    const who = cfg.legalName && cfg.legalName !== cfg.name ? `${cfg.name} (${cfg.legalName}${cfg.oib ? ', OIB ' + cfg.oib : ''})` : `${cfg.name}${cfg.oib ? ' (OIB ' + cfg.oib + ')' : ''}`;
+    $('consentTxt').textContent = `Pristajem da ${who} sprema moje ime i broj mobitela radi vođenja kartice vjernosti. Podatke ne dijelimo s drugima, a brisanje možeš zatražiti u lokalu.`;
+    $('delTxt').textContent = 'Za brisanje kartice i podataka javi se konobaru' + (cfg.contactEmail ? ' ili na e-mail ' + cfg.contactEmail : '') + '.';
+    // način dokazivanja posjeta
+    document.querySelectorAll('.receiptOnly').forEach(e => e.classList.toggle('hidden', !usesReceipt()));
+    $('btnScan').classList.toggle('hidden', !usesReceipt()); $('tabScan').classList.toggle('hidden', !usesReceipt());
+    $('btnQr').classList.toggle('hidden', !usesStaff()); $('tabQr').classList.toggle('hidden', !usesStaff());
+    $('scanLbl').innerHTML = cfg.pointsMode === 'euro' ? 'Skeniraj račun · bodovi prema iznosu' : 'Skeniraj račun · +' + esc(cfg.pointsPerReceipt) + ' ' + plural(cfg.pointsPerReceipt, 'bod', 'boda', 'bodova');
+    const per = cfg.pointsMode === 'euro' ? `${cfg.pointsPerEuro} ${plural(cfg.pointsPerEuro, 'bod', 'boda', 'bodova')} za svaki potrošeni euro` : `+${cfg.pointsPerReceipt} ${plural(cfg.pointsPerReceipt, 'bod', 'boda', 'bodova')} po ${usesReceipt() ? 'računu' : 'posjetu'}`;
+    $('hSub').textContent = per;
+    const steps = [
+      ['1', `Plati u lokalu ${cfg.name}` + (usesReceipt() ? ' i uzmi račun' : '')],
+      ['2', usesReceipt() ? (cfg.pointsMode === 'euro' ? 'Fotografiraj cijeli račun: bodovi prema iznosu' : `Fotografiraj cijeli račun: +${cfg.pointsPerReceipt} ${plural(cfg.pointsPerReceipt, 'bod', 'boda', 'bodova')}`) : `Pokaži QR kartice konobaru: ${per}`],
+      ['3', `${cfg.rewardPoints} ${plural(cfg.rewardPoints, 'bod', 'boda', 'bodova')} = ${cfg.rewardName}`],
+    ];
+    $('steps').innerHTML = '';
+    for (const [n, t] of steps) { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = n; const sp = document.createElement('span'); sp.textContent = t; d.append(b, sp); $('steps').appendChild(d); }
+    // lokal zatvoren (probno razdoblje isteklo / isključen)
+    const closed = cfg.state === 'expired' || cfg.state === 'suspended';
+    $('closedMsg').classList.toggle('hidden', !closed);
+    $('closedMsg').textContent = closed ? (cfg.state === 'suspended' ? 'Kartica ovog lokala je trenutno isključena.' : 'Probno razdoblje kartice je isteklo. Novi bodovi se zasad ne upisuju.') : '';
   }
 
   // ---------- Fotografija računa ----------
@@ -224,6 +273,7 @@
   $('toLogin').onclick = () => show('vLogin');
   $('toRegister').onclick = () => show('vRegister');
   $('btnScan').onclick = () => show('vScan');
+  $('btnQr').onclick = () => show('vQr');
   $('scanBack').onclick = () => show('vCard');
   $('doneBack').onclick = () => show('vCard');
   $('btnProfile').onclick = () => show('vProfile');
@@ -248,9 +298,16 @@
 
   // ---------- Start ----------
   (async function init() {
-    try { cfg = Object.assign(cfg, await api('/api/config')); } catch {}
+    try { cfg = Object.assign(cfg, await api('/api/config')); }
+    catch (e) {
+      if (e.status === 404 || e.status === 400) {
+        document.body.innerHTML = '<main style="padding:40px 24px;text-align:center;font-family:system-ui,sans-serif;color:#F5EEDC"><h1>Lokal nije pronađen</h1><p>Provjeri poveznicu ili QR kod koji si skenirao.</p></main>';
+        return;
+      }
+    }
     applyCfg();
     if (store.get() && await refresh()) show('vCard'); else show('vRegister');
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   })();
 })();
+

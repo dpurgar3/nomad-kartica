@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0A08">
 <meta name="robots" content="noindex">
-<title>NOMAd – osoblje</title>
+<title>Osoblje – kartica vjernosti</title>
 <link rel="icon" href="/logo-96.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
 </head>
 <body>
 <div class="wrap" style="padding-bottom:40px">
-  <div class="brand"><img src="/logo-192.png" alt="NOMAd Caffe Bar logo"><div><div class="name">NOMAd</div><div class="sub">Osoblje</div></div></div>
+  <div class="brand"><img src="/logo-192.png" alt="Logotip lokala" id="vLogo"><div><div class="name" id="vName">NOMAd</div><div class="sub">Osoblje</div></div></div>
 
   <section id="aLogin" style="display:flex;flex-direction:column;gap:12px">
     <form id="fAdmin" style="display:flex;flex-direction:column;gap:12px">
@@ -45,12 +45,24 @@
       <div id="obList" style="display:flex;flex-direction:column;gap:8px"></div>
     </div>
 
+    <div class="box hidden" id="boxVisit">
+      <div class="label">Potvrdi posjet (QR kartice gosta)</div>
+      <div class="small">Skeniraj QR koji gost pokaže na mobitelu (kamerom ispod) ili upiši broj kartice.</div>
+      <form id="fVisit" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field"><label for="vCard">Broj kartice</label><input id="vCard" inputmode="numeric" autocomplete="off" required placeholder="npr. 000123"></div>
+        <div id="vGuest" class="kv hidden"><span>Gost</span><b id="vGuestName"></b></div>
+        <div class="field"><label for="vAmt" id="vAmtLbl">Iznos računa u € (neobavezno)</label><input id="vAmt" inputmode="decimal" autocomplete="off" placeholder="npr. 4,50"></div>
+        <button class="btn" type="submit">Potvrdi posjet</button>
+      </form>
+      <div class="ok" id="visitOk" role="status"></div><div class="err" id="visitErr" role="alert"></div>
+    </div>
+
     <div class="box">
-      <div class="label">Potvrdi nagradu</div>
+      <div class="label" id="lblRedeem">Potvrdi nagradu</div>
       <div id="reader" class="hidden" style="border-radius:14px;overflow:hidden"></div>
-      <button class="btn ghost" id="btnCam" type="button">Skeniraj kod gosta kamerom</button>
+      <button class="btn ghost" id="btnCam" type="button">Skeniraj QR gosta kamerom</button>
       <form id="fRedeem" class="row2" style="align-items:flex-end">
-        <div class="field"><label for="code">Ili upiši kod</label><input id="code" placeholder="NMD-XXXX-XXXX" autocapitalize="characters" required></div>
+        <div class="field"><label for="code">Ili upiši kod nagrade</label><input id="code" placeholder="NMD-XXXX-XXXX" autocapitalize="characters" required></div>
         <button class="btn" style="width:auto;padding:0 18px;height:52px" type="submit">Potvrdi</button>
       </form>
       <div class="ok" id="redeemOk" role="status"></div><div class="err" id="redeemErr" role="alert"></div>
@@ -77,8 +89,8 @@
       <div class="label">Statistika</div>
       <div class="stats">
         <div><b id="sGuests">–</b><span class="small">gostiju s karticom</span></div>
-        <div><b id="sToday">–</b><span class="small">računa danas</span></div>
-        <div><b id="sTotal">–</b><span class="small">računa ukupno</span></div>
+        <div><b id="sToday">–</b><span class="small" id="sTodayL">računa danas</span></div>
+        <div><b id="sTotal">–</b><span class="small" id="sTotalL">računa ukupno</span></div>
         <div><b id="sRedeemed">–</b><span class="small">iskorištenih nagrada</span></div>
       </div>
     </div>
@@ -89,3 +101,4 @@
 <script src="/osoblje.js"></script>
 </body>
 </html>
+

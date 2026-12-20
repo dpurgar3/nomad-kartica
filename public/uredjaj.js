@@ -1,5 +1,5 @@
 'use strict';
-// Pouzdani uređaj za ekran osoblja (/osoblje) i vlasnički admin (/admin).
+// Pouzdani uređaj za ekran osoblja (/osoblje) i vlasnički admin (/admin). Uređaj vrijedi samo za lokal u kojem je zapamćen (X-Venue dodaje venue.js).
 // Vlasnik nakon prijave PIN-om može zapamtiti uređaj (HttpOnly kolačić, vidi server.js), pa ga ubuduće
 // aplikacija prepoznaje bez PIN-a. Skripta se ubacuje prije ostalih skripti na tim stranicama.
 (function () {
@@ -22,7 +22,7 @@
   if (!getTok()) {
     try {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/admin/device-login', false); x.setRequestHeader('Content-Type', 'application/json'); x.send('{}');
+      x.open('POST', '/api/admin/device-login', false); x.setRequestHeader('Content-Type', 'application/json'); if (window.NMD_VENUE) x.setRequestHeader('X-Venue', window.NMD_VENUE); x.send('{}');
       if (x.status === 200) setTok(JSON.parse(x.responseText).token);
     } catch {}
   }
@@ -75,3 +75,4 @@
     }
   });
 })();
+

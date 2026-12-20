@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0A08">
 <meta name="robots" content="noindex">
-<title>NOMAd – admin</title>
+<title>Admin – kartica vjernosti</title>
 <link rel="icon" href="/admin-192.png">
 <link rel="manifest" href="/admin.webmanifest">
 <link rel="apple-touch-icon" href="/admin-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="NOMAd Admin">
+<meta name="apple-mobile-web-app-title" content="Admin kartice">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
@@ -57,7 +57,7 @@
 <body>
 <div class="wrap" style="padding-bottom:40px">
   <div class="top">
-    <div class="brand"><img src="/logo-192.png" alt="NOMAd Caffe Bar logo"><div><div class="name">NOMAd</div><div class="sub">Admin · kartica vjernosti</div></div></div>
+    <div class="brand"><img src="/logo-192.png" alt="Logotip lokala" id="vLogo"><div><div class="name" id="vName">NOMAd</div><div class="sub">Admin · kartica vjernosti</div></div></div>
     <div style="display:flex;gap:8px"><button class="btn sm hidden" id="btnInstall" type="button">Dodaj na početni zaslon</button><button class="btn ghost sm hidden" id="btnOut" type="button">Odjava</button></div>
   </div>
 
@@ -70,12 +70,14 @@
   </section>
 
   <section id="aMain" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+    <div class="alert hidden" id="vState" role="status"></div>
     <div class="tabs" role="tablist">
       <button class="on" data-tab="pregled">Pregled</button>
       <button data-tab="gosti">Gosti</button>
       <button data-tab="nagrade">Nagrade</button>
       <button data-tab="osoblje">Osoblje</button>
       <button data-tab="aktivnost">Aktivnost</button>
+      <button data-tab="postavke">Postavke</button>
     </div>
     <div class="period" id="period">
       <button data-d="7">7 dana</button><button data-d="30" class="on">30 dana</button><button data-d="90">90 dana</button><button data-d="365">godina</button><button data-d="all">sve</button>
@@ -89,7 +91,7 @@
       <div id="alerts" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="box"><div class="label">Razdoblje</div><div class="kpis" id="kPeriod"></div></div>
       <div class="box"><div class="label">Ukupno od početka</div><div class="kpis" id="kTotal"></div></div>
-      <div class="box chart"><div class="hd"><div class="label">Skenirani računi po danu</div><div class="legend"><span><i style="background:var(--gold)"></i>računi</span><span><i style="background:#6FA8DC"></i>nove kartice</span></div></div><div id="cDaily"></div></div>
+      <div class="box chart"><div class="hd"><div class="label">Posjeti (računi) po danu</div><div class="legend"><span><i style="background:var(--gold)"></i>posjeti</span><span><i style="background:#6FA8DC"></i>nove kartice</span></div></div><div id="cDaily"></div></div>
       <div class="box chart"><div class="hd"><div class="label">Nagrade po danu</div><div class="legend"><span><i style="background:var(--gold-hi)"></i>uzete</span><span><i style="background:var(--ok)"></i>poslužene</span></div></div><div id="cRewards"></div></div>
       <div class="grid2">
         <div class="box chart"><div class="label">Dan u tjednu</div><div id="cWeek"></div></div>
@@ -128,6 +130,88 @@
       <div class="box"><div class="label">Rad osoblja u razdoblju</div><div class="small">Tko je posluživao nagrade i ručno mijenjao bodove.</div><div class="scroll"><table id="sTable"></table></div></div>
     </div>
 
+    <!-- POSTAVKE -->
+    <div data-pane="postavke" class="hidden" style="display:flex;flex-direction:column;gap:14px" id="paneSet">
+      <div class="box">
+        <div class="label">Poveznica i QR za goste</div>
+        <div class="small">Ispiši QR i stavi ga na stol, vrata ili račun. Gost ga skenira mobitelom, napravi karticu i skuplja bodove – bez fizičke kartice.</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <img id="sQr" alt="QR kod za goste" width="160" height="160" style="background:#fff;border-radius:12px;padding:8px">
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:0;flex:1">
+            <div class="kv"><span>Poveznica</span><b id="sLink" style="word-break:break-all"></b></div>
+            <div class="kv"><span>Osoblje</span><b id="sLinkStaff" style="word-break:break-all"></b></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="sCopy" type="button">Kopiraj poveznicu</button><button class="btn ghost sm" id="sPrint" type="button">Ispiši QR</button></div>
+          </div>
+        </div>
+      </div>
+      <form class="box" id="fSet">
+        <div class="label">Lokal</div>
+        <div class="grid2">
+          <div class="field"><label for="sName">Naziv lokala</label><input id="sName" maxlength="60" required></div>
+          <div class="field"><label for="sTag">Podnaslov (npr. Caffe Bar)</label><input id="sTag" maxlength="40"></div>
+          <div class="field"><label for="sLegal">Naziv obrta / tvrtke</label><input id="sLegal" maxlength="100"></div>
+          <div class="field"><label for="sOib">OIB (samo za čitanje)</label><input id="sOib" disabled></div>
+          <div class="field"><label for="sAddr">Adresa</label><input id="sAddr" maxlength="120"></div>
+          <div class="field"><label for="sMail">E-mail za pitanja gostiju</label><input id="sMail" type="email" maxlength="100"></div>
+          <div class="field"><label for="sAccent">Boja kartice</label><input id="sAccent" type="color" value="#D4AF5A" style="height:48px;padding:4px"></div>
+        </div>
+        <div class="label" style="margin-top:6px">Kako gost dokazuje posjet</div>
+        <div class="grid2">
+          <div class="field"><label for="sProof">Dokaz posjeta</label>
+            <select id="sProof" style="height:48px;background:#000;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px">
+              <option value="receipt">Gost skenira račun (fiskalni QR)</option>
+              <option value="staff">Konobar skenira QR kartice gosta</option>
+              <option value="both">Oboje</option>
+            </select></div>
+          <div class="field"><label for="sPtsMode">Bodovanje</label>
+            <select id="sPtsMode" style="height:48px;background:#000;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px">
+              <option value="receipt">Fiksni bodovi po računu / posjetu</option>
+              <option value="euro">Bodovi prema potrošnji (po euru)</option>
+            </select></div>
+          <div class="field" id="rowPpr"><label for="sPpr">Bodova po računu / posjetu</label><input id="sPpr" type="number" min="1" max="1000"></div>
+          <div class="field" id="rowPpe"><label for="sPpe">Bodova za svaki potrošeni euro</label><input id="sPpe" type="number" min="1" max="1000"></div>
+          <div class="field"><label for="sMin">Najmanji iznos računa u € (0 = bez ograničenja)</label><input id="sMin" inputmode="decimal" placeholder="0"></div>
+          <div class="field"><label for="sMax">Posjeta / računa dnevno po gostu</label><input id="sMax" type="number" min="1" max="20"></div>
+          <div class="field" id="rowAge"><label for="sAge">Račun vrijedi (minuta od izdavanja)</label><input id="sAge" type="number" min="5" max="2880"></div>
+          <label class="check" id="rowOib" style="align-self:end"><input type="checkbox" id="sOibChk"> <span>Provjeri OIB lokala na fotografiji računa</span></label>
+        </div>
+        <div class="label" style="margin-top:6px">Nagrada</div>
+        <div class="grid2">
+          <div class="field"><label for="sRp">Bodova za nagradu</label><input id="sRp" type="number" min="1" max="100000" required></div>
+          <div class="field"><label for="sRn">Što gost dobije</label><input id="sRn" maxlength="80" placeholder="npr. Kava na račun kuće" required></div>
+          <div class="field"><label for="sRd">Nagrada vrijedi (dana)</label><input id="sRd" type="number" min="1" max="365"></div>
+        </div>
+        <div class="label" style="margin-top:6px">Wi-Fi za goste (neobavezno)</div>
+        <div class="grid2">
+          <div class="field"><label for="sWs">Naziv mreže</label><input id="sWs" maxlength="40"></div>
+          <div class="field"><label for="sWp">Lozinka</label><input id="sWp" maxlength="64" autocomplete="off"></div>
+        </div>
+        <div class="err" id="sErr" role="alert"></div><div class="ok" id="sOk" role="status" style="color:var(--ok);font-size:15px;font-weight:600"></div>
+        <button class="btn" type="submit">Spremi postavke</button>
+      </form>
+      <div class="box">
+        <div class="label">Logotip</div>
+        <div class="small">PNG, JPG ili WebP. Slika se automatski smanji. Bez logotipa kartica prikazuje početno slovo lokala.</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <img id="sLogo" alt="Logotip" width="64" height="64" style="border-radius:50%;background:#000">
+          <label class="btn ghost sm" style="cursor:pointer">Odaberi sliku<input type="file" id="sLogoFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+          <button class="btn ghost sm" id="sLogoDel" type="button">Ukloni logotip</button>
+        </div>
+        <div class="err" id="sLogoErr" role="alert"></div>
+      </div>
+      <div class="box">
+        <div class="label">Osoblje i PIN-ovi</div>
+        <div class="small">Svaki član osoblja ima svoj PIN (4–8 znamenki) i vidi samo ekran osoblja. Vlasnički PIN otvara ovaj panel.</div>
+        <div class="scroll"><table id="stTable"></table></div>
+        <form id="fStaff" class="period" style="align-items:flex-end">
+          <div class="field" style="flex:1;min-width:140px"><label for="stName">Ime</label><input id="stName" maxlength="40" required></div>
+          <div class="field" style="width:140px"><label for="stPin">PIN</label><input id="stPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
+          <button class="btn sm" type="submit">Dodaj</button>
+        </form>
+        <div class="err" id="stErr" role="alert"></div><div class="ok" id="stOk" role="status" style="color:var(--ok);font-size:15px;font-weight:600"></div>
+      </div>
+    </div>
+
     <!-- AKTIVNOST -->
     <div data-pane="aktivnost" class="hidden" style="display:flex;flex-direction:column;gap:14px">
       <div class="box"><div class="label">Zadnjih 60 događaja</div><div class="feed" id="feed"></div></div>
@@ -137,5 +221,7 @@
 
 <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
 <script src="/admin.js"></script>
+<script src="/postavke.js"></script>
 </body>
 </html>
+

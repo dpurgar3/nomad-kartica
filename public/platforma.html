@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0A08">
+<meta name="robots" content="noindex">
+<title>Platforma – lokali</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+.wrap{max-width:980px}.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;text-transform:uppercase;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px;border:1px solid var(--line);color:var(--soft)}.tag.ok{color:var(--ok);border-color:#2f5a36}.tag.warn{color:var(--gold-hi);border-color:var(--gold-dim)}.tag.bad{color:var(--danger);border-color:#6a3329}
+.btn.sm{width:auto;height:36px;padding:0 12px;font-size:13px;border-radius:12px}.grid2{display:grid;gap:12px}@media(min-width:700px){.grid2{grid-template-columns:1fr 1fr}}
+.pin{font-family:monospace;font-size:28px;letter-spacing:6px;color:var(--gold-hi);background:#000;border:1.5px solid var(--gold);border-radius:14px;padding:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap" style="padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px">
+  <h1 class="h1">Platforma<br><span>lokali s karticom vjernosti</span></h1>
+  <section id="pLogin" class="box" style="max-width:420px">
+    <form id="fLogin" style="display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label for="pPin">PIN platforme</label><input id="pPin" type="password" autocomplete="current-password" required></div>
+      <div class="err" id="lErr" role="alert"></div>
+      <button class="btn" type="submit">Prijava</button>
+    </form>
+  </section>
+  <section id="pMain" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+    <div class="err" id="mErr" role="alert"></div>
+    <div class="box"><div class="label">Lokali</div><div class="scroll"><table id="vTable"></table></div></div>
+    <form class="box" id="fNew">
+      <div class="label">Novi lokal (probno razdoblje)</div>
+      <div class="grid2">
+        <div class="field"><label for="nName">Naziv lokala</label><input id="nName" maxlength="60" required></div>
+        <div class="field"><label for="nLegal">Naziv obrta / tvrtke</label><input id="nLegal" maxlength="100"></div>
+        <div class="field"><label for="nOib">OIB</label><input id="nOib" inputmode="numeric" maxlength="11" required></div>
+        <div class="field"><label for="nAddr">Adresa</label><input id="nAddr" maxlength="120"></div>
+        <div class="field"><label for="nMail">E-mail</label><input id="nMail" type="email" maxlength="100"></div>
+        <div class="field"><label for="nOwner">Ime vlasnika</label><input id="nOwner" maxlength="40" required></div>
+        <div class="field"><label for="nDays">Dana probe</label><input id="nDays" type="number" min="1" max="365" value="30"></div>
+      </div>
+      <div class="err" id="nErr" role="alert"></div>
+      <button class="btn" type="submit">Otvori lokal</button>
+    </form>
+    <div class="box hidden" id="pinBox">
+      <div class="label" id="pinTitle">Vlasnički PIN</div>
+      <div class="small">PIN se prikazuje samo jednom. Daj ga vlasniku lokala (usmeno ili u zasebnoj poruci). Ako ga izgubi, napravi novi.</div>
+      <div class="pin" id="pinVal"></div>
+      <div class="kv"><span>Gosti</span><b id="pinLink" style="word-break:break-all"></b></div>
+      <div class="kv"><span>Vlasnik (admin)</span><b id="pinAdmin" style="word-break:break-all"></b></div>
+      <button class="btn ghost sm" id="pinHide" type="button">Sakrij</button>
+    </div>
+  </section>
+</div>
+<script src="/platforma.js"></script>
+</body>
+</html>
