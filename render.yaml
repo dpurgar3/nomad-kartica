@@ -23,3 +23,9 @@ services:
         value: ASUS - NOMAd
       - key: RECEIPT_MAX_AGE_MINUTES
         value: "30"
+      # PIN platforme (stranica /platforma za otvaranje i vođenje lokala) – najmanje 8 znakova; bez njega je platforma isključena
+      - key: PLATFORM_PIN
+        sync: false
+      # Pozivna šifra za samostalnu registraciju lokala (/registracija); ostavi praznu da registracija bude zatvorena
+      - key: VENUE_INVITE_CODE
+        sync: false
