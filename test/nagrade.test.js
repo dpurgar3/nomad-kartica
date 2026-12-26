@@ -38,7 +38,7 @@ test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   assert.ok(!(await call('GET', '/agent-nomad.js')).text.includes('NOVE NAGRADE')); // web traka se još ne mijenja
   const w = await uzmi({ points: 50, name: 'Velika kava s mlijekom + kroasan' });
   assert.equal(w.status, 200); assert.equal(w.body.me.points, 80);
-  assert.match((await call('GET', '/meni')).text, /velika kavu|veliku kavu s mlijekom/);
+  assert.match((await call('GET', '/meni')).text, /a za <b>50 bodova<\/b> nagrada je Velika kava s mlijekom \+ kroasan[^]*data-od="2999-01-01"|data-od="2999-01-01"[^]*a za <b>50 bodova/);
 });
 test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, saldo ide na 0', async () => {
   od('2020-01-01');
@@ -62,6 +62,11 @@ test('bez vraćanja na 0 oduzima se samo cijena nagrade', async () => {
   db.prepare('UPDATE venues SET reward_reset=0 WHERE id=1').run(); bodovi(110);
   assert.equal((await uzmi({ points: 80 })).body.me.points, 30);
   db.prepare('UPDATE venues SET reward_reset=1 WHERE id=1').run();
+});
+test('sigurnosno zaglavlje dopušta skriptu TV menija', async () => {
+  const r = await fetch(base + '/meni'), h = await r.text();
+  const hash = require('crypto').createHash('sha256').update(h.match(/<script>([^]*?)<\/script>/)[1]).digest('base64');
+  assert.ok(r.headers.get('content-security-policy').includes(`'sha256-${hash}'`));
 });
 test('TV meni i chat navode nove nagrade', async () => {
   const m = (await call('GET', '/meni')).text;
