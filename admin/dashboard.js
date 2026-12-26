@@ -159,7 +159,7 @@ function buildDashboard(db, venueId, cfg, staffNames, ownerNames, q) {
   return {
     generated: now.toISOString(), from, to, today,
     rules: { pointsPerReceipt: cfg.pointsPerReceipt, pointsPerEuro: cfg.pointsPerEuro, pointsMode: cfg.pointsMode, proofMode: cfg.proofMode,
-      rewardPoints: cfg.rewardPoints, rewardName: cfg.rewardName, rewardValidDays: cfg.rewardValidDays,
+      rewardPoints: cfg.rewardPoints, rewardName: cfg.rewardName, rewardTiers: cfg.rewardTiers, rewardNext: cfg.rewardNext, rewardValidDays: cfg.rewardValidDays,
       maxReceiptsPerDay: cfg.maxReceiptsPerDay, receiptMaxAgeMinutes: cfg.receiptMaxAgeMinutes },
     totals: {
       guests: users.length, guestsStaff: users.filter(isStaff).length, scans: receipts.length, rewards: rewards.length,

@@ -12,6 +12,13 @@
     if (!/^\d{1,4}(\.\d{1,2})?$/.test(s)) throw new Error('Najmanji iznos nije ispravan (npr. 3,50).');
     return Math.round(parseFloat(s) * 100);
   }
+  function parseTiers(t) {
+    return String(t || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => {
+      const m = s.match(/^(\d+)\s*=\s*(.+)$/);
+      if (!m) throw new Error(`Nagrada „${s}” nije ispravna. Upiši npr. 50 = Kava po izboru.`);
+      return { points: +m[1], name: m[2].trim() };
+    });
+  }
   function syncVisibility() {
     const proof = $('sProof').value, euro = $('sPtsMode').value === 'euro';
     $('rowPpr').classList.toggle('hidden', euro);
@@ -25,7 +32,8 @@
     $('sAddr').value = v.address; $('sMail').value = v.contactEmail; $('sAccent').value = /^#[0-9a-fA-F]{6}$/.test(v.accent) ? v.accent : '#D4AF5A';
     $('sProof').value = v.proofMode; $('sPtsMode').value = v.pointsMode; $('sPpr').value = v.pointsPerReceipt; $('sPpe').value = v.pointsPerEuro;
     $('sMin').value = v.minReceiptCents ? centsToEur(v.minReceiptCents) : ''; $('sMax').value = v.maxReceiptsPerDay; $('sAge').value = v.receiptMaxAgeMinutes;
-    $('sOibChk').checked = !!v.checkOib; $('sRp').value = v.rewardPoints; $('sRn').value = v.rewardName; $('sRd').value = v.rewardValidDays;
+    $('sOibChk').checked = !!v.checkOib; $('sRp').value = v.baseRewardPoints; $('sRn').value = v.baseRewardName;
+    $('sTiers').value = v.storedTiers.map(t => `${t.points} = ${t.name}`).join('\n'); $('sTf').value = v.tiersFrom; $('sRd').value = v.rewardValidDays;
     $('sWs').value = v.wifiSsid; $('sWp').value = v.wifiPassword;
     $('sLink').textContent = v.link; $('sLinkStaff').textContent = v.link + 'osoblje';
     $('sQr').src = '/api/venue/qr.svg?v=' + encodeURIComponent(v.slug) + '&t=' + Date.now();
@@ -47,7 +55,7 @@
         name: $('sName').value, tagline: $('sTag').value, legalName: $('sLegal').value, address: $('sAddr').value, contactEmail: $('sMail').value, accent: $('sAccent').value,
         proofMode: $('sProof').value, pointsMode: $('sPtsMode').value, pointsPerReceipt: +$('sPpr').value, pointsPerEuro: +$('sPpe').value,
         minReceiptCents: eurToCents($('sMin').value), maxReceiptsPerDay: +$('sMax').value, receiptMaxAgeMinutes: +$('sAge').value, checkOib: $('sOibChk').checked,
-        rewardPoints: +$('sRp').value, rewardName: $('sRn').value, rewardValidDays: +$('sRd').value, wifiSsid: $('sWs').value, wifiPassword: $('sWp').value,
+        rewardPoints: +$('sRp').value, rewardName: $('sRn').value, rewardValidDays: +$('sRd').value, rewardTiers: parseTiers($('sTiers').value), rewardTiersFrom: $('sTf').value, wifiSsid: $('sWs').value, wifiPassword: $('sWp').value,
       };
       const v = await A().api('/api/admin/venue', body, 'PUT');
       fill(v); A().setVenue(Object.assign({}, A().getVenue() || {}, v)); A().reload();
@@ -61,7 +69,7 @@
     const esc = A().esc;
     w.document.write(`<!doctype html><meta charset="utf-8"><title>QR ${esc(S.name)}</title><body style="font-family:system-ui,sans-serif;text-align:center;padding:40px">` +
       `<h1 style="font-size:44px;margin:0 0 6px">${esc(S.name)}</h1><div style="font-size:24px;margin-bottom:20px">Skupljaj bodove – bez kartice</div>` +
-      `<img src="/api/venue/qr.svg?v=${encodeURIComponent(S.slug)}" style="width:420px;height:420px"><div style="font-size:22px;margin-top:18px">Skeniraj mobitelom i otvori karticu vjernosti.<br>Nagrada: <b>${esc(S.rewardName)}</b> (${S.rewardPoints} bodova)</div>` +
+      `<img src="/api/venue/qr.svg?v=${encodeURIComponent(S.slug)}" style="width:420px;height:420px"><div style="font-size:22px;margin-top:18px">Skeniraj mobitelom i otvori karticu vjernosti.<br>${S.rewardTiers.map(t => `<b>${t.points}</b> bodova: ${esc(t.name)}`).join('<br>')}</div>` +
       `<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script>`);
     w.document.close();
   };

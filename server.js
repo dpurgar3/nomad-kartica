@@ -284,7 +284,7 @@ const inventura = require('./inventura/routes').createInventura({
 });
 app.use('/inventura', inventura.router);
 // ---------- Agent NOMAd (AI chat za web nomadinfo.space) – čita i normative iz inventure ----------
-require('./agent/agent').mount(app, { inventuraDb: inventura.db, obavijesti: aktivneObavijesti });
+require('./agent/agent').mount(app, { inventuraDb: inventura.db, obavijesti: aktivneObavijesti, kartica: karticaTekst });
 app.get(['/i', '/I'], (req, res) => res.redirect(302, '/inventura/')); // kratki link za mobitel
 app.get(['/o', '/O'], (req, res) => res.redirect(302, '/osoblje#obavijesti')); // obavijesti za web
 
@@ -341,6 +341,24 @@ app.get('/v/:slug/manifest.webmanifest', (req, res) => {
     name: `${v.name} – kartica vjernosti`, short_name: v.name.slice(0, 12), description: `Skupljaj bodove i osvoji nagradu u lokalu ${v.name}.`,
     lang: 'hr', start_url: base, scope: base, display: 'standalone', background_color: '#0B0A08', theme_color: '#0B0A08',
     icons: [192, 512].map(s => ({ src: `/api/venue/icon.png?v=${v.slug}&s=${s}`, sizes: `${s}x${s}`, type: 'image/png' })),
+  });
+});
+
+// Tekst o kartici uvijek prati nagrade koje trenutno vrijede (web chat i TV meni)
+const popisNagrada = tiers => tiers.map(t => `${t.points} bodova – ${t.name}`).join(', ');
+function karticaTekst() {
+  const v = getVenue(V.DEFAULT_VENUE_ID), next = V.nextTiers(v);
+  const datum = d => d.split('-').reverse().map(Number).join('.') + '.';
+  return `Svaki skenirani NOMAd račun donosi +${v.points_per_receipt} bodova. Nagrade: ${popisNagrada(V.activeTiers(v))}.`
+    + (next ? ` Od ${datum(next.from)} vrijede nove nagrade: ${popisNagrada(next.tiers)}. Skupljeni bodovi se prenose.` : '')
+    + ' Kartica se radi besplatno na https://nomad-kartica.onrender.com';
+}
+app.get(['/meni', '/meni.html'], (req, res, next) => {
+  const tiers = V.activeTiers(getVenue(V.DEFAULT_VENUE_ID));
+  fs.readFile(path.join(__dirname, 'public', 'meni.html'), 'utf8', (err, html) => {
+    if (err) return next();
+    if (tiers.length > 1) html = html.replace(/, a za <b>50 bodova<\/b> dobivaš[^<]*/, () => `, a od <b>${tiers[0].points} bodova</b> biraš nagradu na račun kuće.`);
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
   });
 });
 
@@ -493,19 +511,24 @@ app.post('/api/scan', express.json({ limit: '6mb' }), auth, limit('scan', 20, 36
   res.json({ added: pts, amountCents: r.amountCents, me: meView(u) });
 });
 
+// Gost bira nagradu (points = razina). Oduzima se točno onoliko bodova koliko nagrada stoji, ostatak ostaje na kartici.
 app.post('/api/reward', auth, (req, res) => {
-  const v = req.venue;
-  const tx = db.transaction(() => {
+  const v = req.venue, tiers = V.activeTiers(v);
+  const wanted = req.body && req.body.points, shown = req.body && req.body.name;
+  const tier = wanted == null ? (tiers.length === 1 ? tiers[0] : null) : tiers.find(t => t.points === Number(wanted));
+  if (wanted == null && !tier) return res.status(400).json({ error: 'Odaberi nagradu. Ako je ne vidiš, osvježi stranicu.' });
+  // Pravila su se promijenila dok je gost imao otvorenu stranicu: ne oduzimaj bodove za nešto što gost nije odabrao.
+  if (!tier || (shown != null && shown !== tier.name)) return res.status(409).json({ error: 'Nagrade su se promijenile. Pogledaj novi popis i odaberi ponovno.' });
+  const code = db.transaction(() => {
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
-    if (u.points < v.reward_points) return null;
-    db.prepare('UPDATE users SET points = points - ? WHERE id=?').run(v.reward_points, u.id);
-    const code = rewardCode();
+    if (u.points < tier.points) return null;
+    db.prepare('UPDATE users SET points = points - ? WHERE id=?').run(tier.points, u.id);
+    const c = rewardCode();
     db.prepare(`INSERT INTO rewards (code, user_id, name, expires_at, venue_id) VALUES (?,?,?, datetime('now', ?), ?)`)
-      .run(code, u.id, v.reward_name, `+${v.reward_valid_days} days`, v.id);
-    return code;
-  });
-  const code = tx();
-  if (!code) return res.status(400).json({ error: `Za nagradu treba ${v.reward_points} bodova.` });
+      .run(c, u.id, tier.name, `+${v.reward_valid_days} days`, v.id);
+    return c;
+  })();
+  if (!code) return res.status(400).json({ error: `Za nagradu „${tier.name}” treba ${tier.points} bodova.` });
   res.json({ code, me: meView(db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id)) });
 });
 
@@ -705,6 +728,7 @@ function venueSettings(req, v) {
   return Object.assign(V.publicView(v, CFG.defaultSlug), {
     isDefault: v.id === V.DEFAULT_VENUE_ID, status: v.status, trialDaysLeft: V.trialDaysLeft(v),
     link: `${req.protocol}://${req.get('host')}/v/${v.slug}/`, hasLogo: !!v.logo,
+    baseRewardPoints: v.reward_points, baseRewardName: v.reward_name, storedTiers: V.storedTiers(v), tiersFrom: v.reward_tiers_from || '',
   });
 }
 app.get('/api/admin/venue', adminAuth, ownerOnly, (req, res) => res.json(venueSettings(req, req.venue)));
