@@ -27,7 +27,7 @@ test('prijelaz je točno u ponoć 1.1.2027. po hrvatskom vremenu', () => {
   assert.deepEqual(V.activeTiers(v, Date.parse('2026-12-31T22:59:59Z')).map(t => t.points), [50]);
   assert.equal(V.activeTiers(v, Date.parse('2026-12-31T22:59:59Z'))[0].name, 'Velika kava s mlijekom + kroasan');
   assert.deepEqual(V.activeTiers(v, Date.parse('2026-12-31T23:00:00Z')), [
-    { points: 50, name: 'Kava po izboru' }, { points: 80, name: 'Kava i kroasan' }, { points: 90, name: 'Piće po želji i kolač' }, { points: 100, name: 'Umanjenje računa za 25 %' }]);
+    { points: 50, name: 'Kava po izboru' }, { points: 80, name: 'Kava i kroasan' }, { points: 90, name: 'Piće po želji i kolač' }, { points: 100, name: 'Umanjenje računa za 25 % (najviše 5 €)' }]);
 });
 test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   od('2999-01-01');
@@ -50,7 +50,7 @@ test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, oduzima se cijena 
   assert.equal((await call('GET', '/api/me', null, { 'X-Token': tok })).body.points, 80);
   adm = { 'X-Admin': (await call('POST', '/api/admin/login', { pin: '7311' })).body.token };
   assert.equal((await call('POST', '/api/admin/redeem', { code: me.rewards[0].code }, adm)).body.item, 'Velika kava s mlijekom + kroasan');
-  for (const [p, name] of [[50, 'Kava po izboru'], [80, 'Kava i kroasan'], [90, 'Piće po želji i kolač'], [100, 'Umanjenje računa za 25 %']]) {
+  for (const [p, name] of [[50, 'Kava po izboru'], [80, 'Kava i kroasan'], [90, 'Piće po želji i kolač'], [100, 'Umanjenje računa za 25 % (najviše 5 €)']]) {
     bodovi(110);
     const r = await uzmi({ points: p, name });
     assert.equal(r.status, 200, r.text); assert.equal(r.body.me.points, 110 - p);
