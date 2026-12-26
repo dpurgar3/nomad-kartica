@@ -261,7 +261,7 @@ const cspZa = (skripte) => [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
-const CSP = cspZa("'sha256-+yPDqINHmQ8Vt94H+joXcDlXYwU/4c7JSC0BHrKkLsk='"); // jedina inline skripta (meni.html)
+const CSP = cspZa("'sha256-/5jV9gIr/H6rzLPhXY/acC9mjeEvDnSCKJGFeCJ6RhY='"); // jedina inline skripta (meni.html)
 const CSP_INVENTURA = cspZa("'unsafe-inline'"); // inventura koristi onclick u generiranom HTML-u
 app.use((req, res, next) => {
   res.set({

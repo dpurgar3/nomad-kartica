@@ -5,12 +5,13 @@ const express = require('express');
 const agent = require('../agent/agent');
 
 const vrijeme = 'Sada: 3 °C, magla, vjetar 4 km/h\n2026-12-08: oblačno, 1–6 °C, kiša 20 %';
-let server, base, vanjski = [];
+let server, base, vanjski = [], sada = '2026-12-26T12:00:00Z';
 
 test.before(async () => {
   const app = express();
   app.set('trust proxy', true); // svako pitanje kao drugi gost, da ne udarimo u ograničenje 20/10 min
   agent.mount(app, {
+    sada: () => Date.parse(sada),
     obavijesti: () => [{ tekst: 'U subotu svira bend od 19 h.', vrijedi_do: '2099-01-01', created_at: '2026-12-01' }],
     fetchImpl: async (u) => {
       vanjski.push(String(u));
@@ -112,4 +113,35 @@ test('topla čokolada nije cijeli popis toplih napitaka; hrana nudi kolače', as
   const o = await pitaj('Imate li toplu čokoladu?');
   assert.match(o, /Vruća čokolada/); assert.doesNotMatch(o, /Espresso kava/);
   assert.match(await pitaj('Imate li nešto za jesti?'), /Kroasan punjeni: sidrena 1,70 € → cijena 1,70 €/);
+});
+
+test('nove cijene vrijede od 30.12.2026., sidrena ostaje stara', async () => {
+  try {
+    sada = '2026-12-29T22:59:00Z';
+    assert.match(await pitaj('Koliko košta espresso?'), /Espresso kava: sidrena 1,80 € → cijena 1,80 €/);
+    sada = '2026-12-29T23:01:00Z';
+    assert.match(await pitaj('Koliko košta espresso?'), /Espresso kava: sidrena 1,80 € → cijena 2,00 €/);
+  } finally { sada = '2026-12-26T12:00:00Z'; }
+});
+
+test('svaka nova cijena pogađa artikl u cjeniku', () => {
+  const mapa = m => new Map(m.flatMap(k => k[3].map(x => [x[0] + '|' + x[1], x])));
+  const stare = mapa(agent.loadMeni(Date.parse('2026-12-29T12:00:00Z'))), nove = mapa(agent.loadMeni(Date.parse('2026-12-30T12:00:00Z')));
+  const promjene = [...nove].filter(([k, x]) => x[2] !== stare.get(k)[2]);
+  assert.equal(promjene.length, 42);
+  for (const [k, x] of promjene) assert.equal(x[3], stare.get(k)[3] || stare.get(k)[2], k);
+});
+
+test('novo radno vrijeme od 1.1.2027. u chatu i na webu', async () => {
+  const skripta = async () => (await fetch(base + '/agent-nomad.js')).text();
+  try {
+    sada = '2026-12-31T22:59:00Z';
+    assert.match(await pitaj('Do koliko radite?'), /22:00[\s\S]*Od 1\.1\.2027/);
+    assert.doesNotMatch(await skripta(), /Ponedjeljak: zatvoreno/);
+    sada = '2026-12-31T23:01:00Z';
+    const o = await pitaj('Do koliko radite?');
+    assert.match(o, /utorak–subota 07:30–21:00/); assert.doesNotMatch(o, /22:00/);
+    assert.match(await skripta(), /Ponedjeljak: zatvoreno/);
+    new (require('node:vm').Script)(await skripta());
+  } finally { sada = '2026-12-26T12:00:00Z'; }
 });

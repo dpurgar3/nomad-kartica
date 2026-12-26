@@ -14,10 +14,44 @@ const ALLOWED = [/^https:\/\/(www\.)?nomadinfo\.space$/, /^https:\/\/[a-z0-9-]+\
   /^https:\/\/nomad-kartica\.onrender\.com$/];
 
 // ---------- Podaci ----------
-function loadPodaci() {
-  try { const p = JSON.parse(fs.readFileSync(path.join(__dirname, 'podaci.json'), 'utf8')); delete p._upute; return p; }
+const zgDatum = now => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date(now));
+function loadPodaci(now = Date.now()) {
+  try { const p = JSON.parse(fs.readFileSync(path.join(__dirname, 'podaci.json'), 'utf8')); delete p._upute;
+    const n = p.radno_vrijeme_novo; delete p.radno_vrijeme_novo;
+    if (n) p.radno_vrijeme = zgDatum(now) >= n.od ? n.tekst : p.radno_vrijeme + '\n' + n.najava;
+    return p; }
   catch (e) { console.error('agent: podaci.json', e.message); return {}; }
 }
+// Novo radno vrijeme na nomadinfo.space od 1.1.2027.: odjeljak Kontakt i podaci za Google. Ako stranica već ima novo vrijeme, ne radi ništa.
+const VRIJEME_SKRIPTA = `
+;(function () {
+  function dan(d, o) { return { '@type': 'OpeningHoursSpecification', dayOfWeek: d, opens: o, closes: '21:00' }; }
+  function obidi(o) {
+    if (!o || typeof o !== 'object') return false;
+    var p = false;
+    if (o.openingHoursSpecification) { o.openingHoursSpecification = [dan(['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], '07:30'), dan(['Sunday', 'PublicHolidays'], '08:00')]; p = true; }
+    if (o.openingHours) { o.openingHours = ['Tu-Sa 07:30-21:00', 'Su 08:00-21:00']; p = true; }
+    Object.keys(o).forEach(function (k) { if (k !== 'openingHoursSpecification' && obidi(o[k])) p = true; });
+    return p;
+  }
+  function zamijeni() {
+    document.querySelectorAll('small').forEach(function (s) {
+      var p = s.parentNode;
+      if (!/radno vrijeme/i.test(s.textContent) || !/22:00/.test(p.textContent)) return;
+      while (s.nextSibling) p.removeChild(s.nextSibling);
+      s.textContent = 'Radno vrijeme';
+      ['Utorak–subota: 07:30–21:00', 'Nedjelja i blagdani: 08:00–21:00', 'Ponedjeljak: zatvoreno'].forEach(function (t, i) {
+        if (i) p.appendChild(document.createElement('br'));
+        p.appendChild(document.createTextNode(t));
+      });
+    });
+    document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+      try { var j = JSON.parse(s.textContent); if (obidi(j)) s.textContent = JSON.stringify(j); } catch (e) {}
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zamijeni); else zamijeni();
+})();
+`;
 // Traka na vrhu nomadinfo.space: kad počnu vrijediti nove nagrade, zamijeni se samo tekst trake (naslov + opis).
 function trakaSkripta(t) {
   const d = JSON.stringify(t).replace(/</g, '\\u003c');
@@ -36,11 +70,16 @@ function trakaSkripta(t) {
 `;
 }
 // Cjenik se čita iz TV menija (public/meni.html) da cijene budu uvijek iste
-function loadMeni() {
+function loadMeni(now = Date.now()) {
   try {
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'meni.html'), 'utf8');
     const m = html.match(/const MENI = (\[[\s\S]*?\n\]);/);
-    return m ? Function('"use strict";return ' + m[1])() : [];
+    const meni = m ? Function('"use strict";return ' + m[1])() : [];
+    // nove cijene od zadanog datuma; sidrena ostaje ista
+    const od = (html.match(/const NOVE_CIJENE_OD = '([\d-]+)'/) || [])[1], nm = html.match(/const NOVE_CIJENE = (\{[\s\S]*?\n\});/);
+    if (!od || !nm || zgDatum(now) < od) return meni;
+    const nove = Function('"use strict";return (' + nm[1] + ')')();
+    return meni.map(([k, nap, ik, st]) => [k, nap, ik, st.map(([n, kol, c, sid, z]) => (nove[n + '|' + kol] ? [n, kol, nove[n + '|' + kol], sid || c, z] : [n, kol, c, sid, z]))]);
   } catch (e) { console.error('agent: cjenik', e.message); return []; }
 }
 
@@ -165,7 +204,7 @@ function cleanMessages(list) {
   return out;
 }
 
-function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijesti = () => [], kartica = null, traka = null } = {}) {
+function mount(app, { fetchImpl = globalThis.fetch, sada = Date.now, inventuraDb = null, obavijesti = () => [], kartica = null, traka = null } = {}) {
   const widget = path.join(__dirname, 'widget.js');
   app.get('/agent-nomad.js', (req, res) => {
     res.set('Cache-Control', 'public, max-age=600');
@@ -174,7 +213,7 @@ function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijes
       if (err) return res.status(500).end();
       let t = null;
       try { t = traka && traka(); } catch (e) { console.error('agent: traka', e.message); }
-      res.type('application/javascript').send(t ? js + trakaSkripta(t) : js);
+      res.type('application/javascript').send(js + (t ? trakaSkripta(t) : '') + (zgDatum(sada()) >= '2027-01-01' ? VRIJEME_SKRIPTA : ''));
     });
   });
   app.get('/agent/ping', (req, res) => res.json({ ok: true, ai: false, facebook: !!process.env.FB_PAGE_TOKEN }));
@@ -193,9 +232,9 @@ function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijes
       const [prognoza, objave] = await Promise.all([vrijeme(fetchImpl), fbObjave(fetchImpl)]);
       let najave = [];
       try { najave = obavijesti(); } catch (e) { console.error('agent: obavijesti', e.message); }
-      const podaci = loadPodaci();
+      const podaci = loadPodaci(sada());
       try { if (kartica) podaci.kartica_vjernosti = kartica(); } catch (e) { console.error('agent: kartica', e.message); }
-      const reply = odgovori(messages[messages.length - 1].content, { podaci, meni: loadMeni(),
+      const reply = odgovori(messages[messages.length - 1].content, { podaci, meni: loadMeni(sada()),
         normativi: loadNormativi(inventuraDb), prognoza, objave, obavijesti: najave });
       res.json({ reply });
     } catch (e) {

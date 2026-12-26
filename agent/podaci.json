@@ -9,6 +9,11 @@
   "facebook": "https://facebook.com/nomadcaffebar",
   "instagram": "https://instagram.com/nomad.caffebar.novimarof",
   "radno_vrijeme": "Radno vrijeme: ponedjeljak–subota 07:30–22:00, nedjelja 08:00–22:00.",
+  "radno_vrijeme_novo": {
+    "od": "2027-01-01",
+    "tekst": "Radno vrijeme: utorak–subota 07:30–21:00, nedjelja i blagdani 08:00–21:00, ponedjeljkom zatvoreno. Na Novu godinu, 1.1., ne radimo.",
+    "najava": "Od 1.1.2027.: utorak–subota 07:30–21:00, nedjelja i blagdani 08:00–21:00, ponedjeljkom zatvoreno. Na Novu godinu, 1.1., ne radimo."
+  },
   "parking": "U blizini kafića je besplatan parking.",
   "psi": "Psi su dobrodošli, i unutra i na terasi. 🐶",
   "placanje": "Možete platiti gotovinom, karticom i mobitelom.",

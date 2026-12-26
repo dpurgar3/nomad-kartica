@@ -313,7 +313,7 @@ const MENI = [
  ['Gazirana pića','','gazirano',[['Coca-Cola, Zero','0,25 l','3,50'],['Sprite','0,25 l','3,50'],['Schweppes razni','0,25 l','3,50'],['Narančada, limunada','0,29 l','3,50'],['Lemonish','0,33 l','4,00'],['Cedevita','0,20 l','3,50'],['Toco sokovi','0,25 l','3,50'],['Ledeni čaj','0,33 l','3,50'],['Jana vitamin','0,33 l','3,00'],['Kapronca sok','0,29 l','4,00'],['Red Bull','0,25 l','4,50'],['Hidra izotonik','0,50 l','4,00']]],
  ['Vode','','voda',[['Jamnica gazirana','0,33 l','3,00'],['Jamnica gazirana','1,00 l','5,00'],['Mineralna Jamnica','0,10 l','1,00'],['Sensation okusi razni','0,25 l','3,50'],['Jana prirodna voda','0,33 l','3,50']]],
  ['Pivo','','pivo',[['Ožujsko','0,33 l','3,50'],['Ožujsko','0,50 l','3,80'],['Ožujsko radler','0,50 l','3,50'],['Ožujsko bezalkoholno','0,50 l','3,50'],['Tomislav crno','0,50 l','4,00'],['Staropramen','0,33 l','3,80'],['Beck\'s','0,33 l','3,80'],['Stella Artois','0,33 l','3,80'],['Nikšićko','0,50 l','3,80'],['Vukovarsko','0,50 l','3,80'],['Madri','0,40 l','4,40','','*'],['Leffe','0,33 l','4,80'],['Grif craft','0,50 l','6,00'],['Aspall cyder','0,33 l','4,00']]],
- ['Mješana pića','','koktel',[['Aperol Spritz','0,25 l','6,00'],['Campari Spritz','0,25 l','5,00'],['Limončelo Spritz','0,25 l','6,00'],['Campari Orange','0,20 l','6,00'],['Martini dry','0,15 l','6,00'],['Bambus','0,20 l','3,50'],['Gemišt','0,20 l','1,90'],['Škropec','0,10 l','1,60']]],
+ ['Mješana pića','','koktel',[['Aperol Spritz','0,25 l','5,00'],['Campari Spritz','0,25 l','6,00'],['Limončelo Spritz','0,25 l','6,00'],['Campari Orange','0,20 l','6,00'],['Martini dry','0,15 l','6,00'],['Bambus','0,20 l','3,50'],['Gemišt','0,20 l','1,90'],['Škropec','0,10 l','1,60']]],
  ['Vina na čašu','','vino',[['Vino bijelo stolno','0,10 l','2,00'],['Vino crveno stolno','0,10 l','2,50'],['Muškat žuti','0,10 l','4,00'],['Refošk slatki Simčić','0,10 l','4,00'],['Pjenušavo vino','0,10 l','5,00']]],
  ['Vina u boci','','boca',[['Vino bijelo','1 l','15,00'],['Vino crveno','1 l','20,00'],['Pjenušavo vino','0,75 l','25,00'],['Muškat žuti','0,75 l','30,00'],['Rajnski rizling','0,75 l','35,00'],['Refošk slatki Simčić','0,75 l','35,00']]],
  ['Domaće rakije','0,03 l','rakija',[['Lozovača','','3,50'],['Travarica','','3,50'],['Šljivovica','','3,50'],['Medena rakija','','3,50'],['Višnjevac, Orahovac','','3,50'],['Viljamovka','','4,50'],['Rakija Zlatna','0,04 l','4,70']]],
@@ -321,6 +321,24 @@ const MENI = [
  ['Viski i konjaci','0,03 l','viski',[['Famous Grouse','','4,50'],['Jack Daniel\'s','','5,00'],['Gentleman Jack','','5,00'],['Courvoisier','','7,00'],['Hennessy','','8,00'],['Martell','','8,00']]],
  ['Sladoled','','sladoled',[['Snjeguljica, Rumenko','','2,90'],['Bananko','','3,00'],['Kornet, Kontiki','','3,50'],['Macho','','3,50'],['King, Plazma sladoled','','4,00']]],
 ];
+// ====== NOVE CIJENE (isti datum kao u Remarisu i tiskanom cjeniku) ======
+// Ključ je "naziv|količina". Sidrena cijena ostaje ona iz MENI, mijenja se samo trenutna.
+const NOVE_CIJENE_OD = '2026-12-30';
+const NOVE_CIJENE = {
+ "Espresso kava|": '2,00', "Espresso bez kofeina|": '2,10', "Kava produžena|velika": '2,00', "Beskofeinska s vrhnjem|": '2,60',
+ "Irska kava|": '6,00', "Vruća čokolada|": '4,20', "Ledeni kapučino|0,20 l": '5,00', "Torte razne|": '5,00',
+ "Torta od sira|": '5,00', "Premium kolač|": '5,00', "Cijeđena limunada|0,20 l": '3,00', "Mix sok od voća|0,20 l": '4,00',
+ "Coca-Cola, Zero|0,25 l": '3,90', "Sprite|0,25 l": '3,90', "Schweppes razni|0,25 l": '4,00', "Narančada, limunada|0,29 l": '3,80',
+ "Cedevita|0,20 l": '3,90', "Toco sokovi|0,25 l": '3,90', "Ledeni čaj|0,33 l": '4,00', "Jana vitamin|0,33 l": '4,00',
+ "Kapronca sok|0,29 l": '4,60', "Red Bull|0,25 l": '5,00', "Hidra izotonik|0,50 l": '4,90', "Sensation okusi razni|0,25 l": '4,00',
+ "Jana prirodna voda|0,33 l": '3,90', "Ožujsko|0,33 l": '3,80', "Ožujsko|0,50 l": '4,00', "Ožujsko radler|0,50 l": '4,00',
+ "Ožujsko bezalkoholno|0,50 l": '3,90', "Tomislav crno|0,50 l": '4,80', "Staropramen|0,33 l": '4,00', "Beck's|0,33 l": '4,00',
+ "Nikšićko|0,50 l": '4,00', "Leffe|0,33 l": '5,20', "Aspall cyder|0,33 l": '4,50', "Aperol Spritz|0,25 l": '6,00',
+ "Campari Spritz|0,25 l": '5,00', "Bambus|0,20 l": '4,00', "Gemišt|0,20 l": '2,00', "Vino bijelo|1 l": '20,00',
+ "Rakija Zlatna|0,04 l": '5,00', "Snjeguljica, Rumenko|": '3,00'
+};
+const danas = () => window.NMD_DATUM || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
+const sadaVrijedi = ([n, kol, c, sid, z]) => { const nova = danas() >= NOVE_CIJENE_OD && NOVE_CIJENE[n + '|' + kol]; return nova ? [n, kol, nova, sid || c, z] : [n, kol, c, sid, z]; };
 const AKCENTI = ['#FFC93C','#FF6B5A','#4CC3E0','#E2456E','#4FD1A5'];
 const PO_STRANICI = 9, TRAJANJE = 11000, PONUDA_SVAKIH = 3, PONUDA_TRAJE = 15000;
 
@@ -422,7 +440,7 @@ function prikaziEkran() {
   $('#kat').textContent = e.kat;
   $('#napomena').textContent = [e.nap, e.dio].filter(Boolean).join('  ·  ');
   let zvjezdica = false;
-  $('#lista').innerHTML = e.st.map(([n, kol, c, sid, z]) => { if (z) zvjezdica = true;
+  $('#lista').innerHTML = e.st.map(sadaVrijedi).map(([n, kol, c, sid, z]) => { if (z) zvjezdica = true;
     return `<li><span class="naz">${esc(n)}${kol ? `<span class="kol">${esc(kol)}</span>` : ''}</span><span class="tocke"></span><span class="sid">${sid || c} €${z ? '*' : ''}</span><span class="cij">${c} €</span></li>`; }).join('');
   $('#zvj').textContent = zvjezdica ? '* U ponudi od 24.09.2026.; sidrena je cijena pri uvođenju.' : '';
   $('#alko').classList.toggle('on', ALKO.includes(e.kat) || e.st.some(a => ALKO_ART.includes(a[0])));
