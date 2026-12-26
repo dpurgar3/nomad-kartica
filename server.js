@@ -261,7 +261,7 @@ const cspZa = (skripte) => [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
-const CSP = cspZa("'sha256-ICbdOc4nBy/OnZc+Kpamz3bETQh9N6HOQre96bqAfVc='"); // jedina inline skripta (meni.html)
+const CSP = cspZa("'sha256-+yPDqINHmQ8Vt94H+joXcDlXYwU/4c7JSC0BHrKkLsk='"); // jedina inline skripta (meni.html)
 const CSP_INVENTURA = cspZa("'unsafe-inline'"); // inventura koristi onclick u generiranom HTML-u
 app.use((req, res, next) => {
   res.set({
@@ -362,13 +362,17 @@ function webTraka() {
   return { naslov: `NOVE NAGRADE${v.reward_tiers_from ? ' od ' + v.reward_tiers_from.split('-').reverse().map(Number).join('.') + '.' : ''}: Kartica vjernosti`,
     opis: `· svaki NOMAd račun = ${v.points_per_receipt} bodova · ` + tiers.map(t => `${t.points} = ${mala(t.name)}`).join(' · ') };
 }
-app.get(['/meni', '/meni.html'], (req, res, next) => {
-  const tiers = V.activeTiers(getVenue(V.DEFAULT_VENUE_ID));
+app.get(['/meni', '/meni.html'], (req, res, next2) => {
+  // najavljene nagrade imaju prednost; bez više nagrada se slajd ne prikazuje
+  const v = getVenue(V.DEFAULT_VENUE_ID), next = V.nextTiers(v), tiers = next ? next.tiers : V.activeTiers(v);
+  const jedna = tiers.length < 2;
   fs.readFile(path.join(__dirname, 'public', 'meni.html'), 'utf8', (err, html) => {
-    if (err) return next();
-    // Nove nagrade: umjesto stare rečenice cijeli popis (bodovi + nagrada)
-    if (tiers.length > 1) html = html.replace(/<div id="kartica">/, '<div id="kartica" class="popis">')
-      .replace(/, a za <b>50 bodova<\/b> dobivaš[^<]*<\/div>/, () => '.</div><ul class="nagrade">' + tiers.map(t => `<li><b>${t.points} bodova</b><span>${esc(t.name)}</span></li>`).join('') + '</ul>');
+    if (err) return next2();
+    html = html.replace(/(<section id="nagrade"[^>]*?) data-od="[^"]*" data-lista='[^']*'/, (m, p) => `${p} data-od="${esc(jedna ? '' : v.reward_tiers_from || '')}" data-lista='${esc(JSON.stringify(jedna ? [] : tiers))}'`);
+    if (V.activeTiers(v).length < 2) html = html.replace(', a od <b>50 bodova</b> biraš nagradu na račun kuće.', () => `, a za <b>${v.reward_points} bodova</b> nagrada je ${esc(v.reward_name)}.`);
+    // Nove nagrade vrijede: uz ponudu dana stoji cijeli popis (bodovi + nagrada)
+    else html = html.replace(/<div id="kartica">/, '<div id="kartica" class="popis">')
+      .replace(/, a od <b>50 bodova<\/b> biraš[^<]*<\/div>/, () => '.</div><ul class="nagrade">' + V.activeTiers(v).map(t => `<li><b>${t.points} bodova</b><span>${esc(t.name)}</span></li>`).join('') + '</ul>');
     res.set('Cache-Control', 'no-cache').type('html').send(html);
   });
 });
