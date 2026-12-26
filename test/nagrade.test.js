@@ -35,6 +35,7 @@ test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   tok = r.body.token; uid = +r.body.me.cardNo; bodovi(130);
   const c = (await call('GET', '/api/config')).body;
   assert.equal(c.rewardTiers.length, 1); assert.equal(c.rewardNext.tiers.length, 4);
+  assert.ok(!(await call('GET', '/agent-nomad.js')).text.includes('NOVE NAGRADE')); // web traka se još ne mijenja
   const w = await uzmi({ points: 50, name: 'Velika kava s mlijekom + kroasan' });
   assert.equal(w.status, 200); assert.equal(w.body.me.points, 80);
   assert.match((await call('GET', '/meni')).text, /velika kavu|veliku kavu s mlijekom/);
@@ -68,6 +69,19 @@ test('TV meni i chat navode nove nagrade', async () => {
   const r = await call('POST', '/agent/chat', { messages: [{ role: 'user', content: 'Kakve su nagrade na kartici?' }] }, { Origin: 'https://nomadinfo.space' });
   assert.match(r.body.reply, /Nakon preuzimanja nagrade stanje bodova se vraća na 0/);
   assert.match(r.body.reply, /90 bodova – Piće po želji i kolač/);
+});
+test('web traka se mijenja tek kad nagrade vrijede', async () => {
+  const js = (await call('GET', '/agent-nomad.js')).text;
+  new Function(js); // ispravna sintaksa
+  const traka = js.slice(js.lastIndexOf(';(function (t)'));
+  const strong = { textContent: 'NOVO od 15.10.2026: Kartica vjernosti', nextSibling: { stari: 1 } };
+  let opis = '';
+  strong.parentNode = { removeChild() { strong.nextSibling = null; }, appendChild(n) { opis = n; } };
+  const drugi = { textContent: 'Zimsko radno vrijeme' };
+  new Function('document', traka)({ readyState: 'complete', querySelectorAll: () => [strong, drugi], createTextNode: s => s });
+  assert.match(strong.textContent, /^NOVE NAGRADE od 1\.1\.2020\.: Kartica vjernosti$/);
+  assert.match(opis, /50 = kava po izboru · 80 = kava i kroasan · 90 = piće po želji i kolač · 100 = umanjenje računa za 25 % \(najviše 5 €\)/);
+  assert.equal(strong.nextSibling, null); assert.equal(drugi.textContent, 'Zimsko radno vrijeme');
 });
 test('vlasnik uređuje popis; ponovno pokretanje ga ne prepisuje', async () => {
   const h = { 'X-Admin': (await call('POST', '/api/admin/login', { pin: '9876' })).body.token };

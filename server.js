@@ -284,7 +284,7 @@ const inventura = require('./inventura/routes').createInventura({
 });
 app.use('/inventura', inventura.router);
 // ---------- Agent NOMAd (AI chat za web nomadinfo.space) – čita i normative iz inventure ----------
-require('./agent/agent').mount(app, { inventuraDb: inventura.db, obavijesti: aktivneObavijesti, kartica: karticaTekst });
+require('./agent/agent').mount(app, { inventuraDb: inventura.db, obavijesti: aktivneObavijesti, kartica: karticaTekst, traka: webTraka });
 app.get(['/i', '/I'], (req, res) => res.redirect(302, '/inventura/')); // kratki link za mobitel
 app.get(['/o', '/O'], (req, res) => res.redirect(302, '/osoblje#obavijesti')); // obavijesti za web
 
@@ -353,6 +353,14 @@ function karticaTekst() {
     + (next ? ` Od ${datum(next.from)} vrijede nove nagrade: ${popisNagrada(next.tiers)}. Skupljeni bodovi se prenose.` : '')
     + (v.reward_reset && V.storedTiers(v).length ? ` ${next ? 'Od tada se nakon preuzimanja nagrade' : 'Nakon preuzimanja nagrade'} stanje bodova ${next ? '' : 'se '}vraća na 0.` : '')
     + ' Kartica se radi besplatno na https://nomad-kartica.onrender.com';
+}
+// Tekst trake na nomadinfo.space; null dok nove nagrade još ne vrijede (tada ostaje postojeća traka)
+function webTraka() {
+  const v = getVenue(V.DEFAULT_VENUE_ID), tiers = V.activeTiers(v);
+  if (tiers.length < 2) return null;
+  const mala = s => s.charAt(0).toLowerCase() + s.slice(1);
+  return { naslov: `NOVE NAGRADE${v.reward_tiers_from ? ' od ' + v.reward_tiers_from.split('-').reverse().map(Number).join('.') + '.' : ''}: Kartica vjernosti`,
+    opis: `· svaki NOMAd račun = ${v.points_per_receipt} bodova · ` + tiers.map(t => `${t.points} = ${mala(t.name)}`).join(' · ') };
 }
 app.get(['/meni', '/meni.html'], (req, res, next) => {
   const tiers = V.activeTiers(getVenue(V.DEFAULT_VENUE_ID));

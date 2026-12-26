@@ -18,6 +18,23 @@ function loadPodaci() {
   try { const p = JSON.parse(fs.readFileSync(path.join(__dirname, 'podaci.json'), 'utf8')); delete p._upute; return p; }
   catch (e) { console.error('agent: podaci.json', e.message); return {}; }
 }
+// Traka na vrhu nomadinfo.space: kad počnu vrijediti nove nagrade, zamijeni se samo tekst trake (naslov + opis).
+function trakaSkripta(t) {
+  const d = JSON.stringify(t).replace(/</g, '\\u003c');
+  return `
+;(function (t) {
+  function zamijeni() {
+    document.querySelectorAll('strong').forEach(function (s) {
+      if (!/^\\s*NOVO od .*Kartica vjernosti/.test(s.textContent)) return;
+      var p = s.parentNode;
+      while (s.nextSibling) p.removeChild(s.nextSibling);
+      s.textContent = t.naslov; p.appendChild(document.createTextNode(' ' + t.opis));
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zamijeni); else zamijeni();
+})(${d});
+`;
+}
 // Cjenik se čita iz TV menija (public/meni.html) da cijene budu uvijek iste
 function loadMeni() {
   try {
@@ -148,12 +165,17 @@ function cleanMessages(list) {
   return out;
 }
 
-function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijesti = () => [], kartica = null } = {}) {
+function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijesti = () => [], kartica = null, traka = null } = {}) {
   const widget = path.join(__dirname, 'widget.js');
   app.get('/agent-nomad.js', (req, res) => {
     res.set('Cache-Control', 'public, max-age=600');
     res.set('Access-Control-Allow-Origin', '*');
-    res.type('application/javascript').sendFile(widget);
+    fs.readFile(widget, 'utf8', (err, js) => {
+      if (err) return res.status(500).end();
+      let t = null;
+      try { t = traka && traka(); } catch (e) { console.error('agent: traka', e.message); }
+      res.type('application/javascript').send(t ? js + trakaSkripta(t) : js);
+    });
   });
   app.get('/agent/ping', (req, res) => res.json({ ok: true, ai: false, facebook: !!process.env.FB_PAGE_TOKEN }));
   app.get('/agent/fb-test', async (req, res) => {
