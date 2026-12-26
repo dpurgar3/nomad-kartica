@@ -366,7 +366,9 @@ app.get(['/meni', '/meni.html'], (req, res, next) => {
   const tiers = V.activeTiers(getVenue(V.DEFAULT_VENUE_ID));
   fs.readFile(path.join(__dirname, 'public', 'meni.html'), 'utf8', (err, html) => {
     if (err) return next();
-    if (tiers.length > 1) html = html.replace(/, a za <b>50 bodova<\/b> dobivaš[^<]*/, () => `, a od <b>${tiers[0].points} bodova</b> biraš nagradu na račun kuće.`);
+    // Nove nagrade: umjesto stare rečenice cijeli popis (bodovi + nagrada)
+    if (tiers.length > 1) html = html.replace(/<div id="kartica">/, '<div id="kartica" class="popis">')
+      .replace(/, a za <b>50 bodova<\/b> dobivaš[^<]*<\/div>/, () => '.</div><ul class="nagrade">' + tiers.map(t => `<li><b>${t.points} bodova</b><span>${esc(t.name)}</span></li>`).join('') + '</ul>');
     res.set('Cache-Control', 'no-cache').type('html').send(html);
   });
 });

@@ -38,7 +38,8 @@ test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   assert.ok(!(await call('GET', '/agent-nomad.js')).text.includes('NOVE NAGRADE')); // web traka se još ne mijenja
   const w = await uzmi({ points: 50, name: 'Velika kava s mlijekom + kroasan' });
   assert.equal(w.status, 200); assert.equal(w.body.me.points, 80);
-  assert.match((await call('GET', '/meni')).text, /velika kavu|veliku kavu s mlijekom/);
+  const stari = (await call('GET', '/meni')).text;
+  assert.match(stari, /veliku kavu s mlijekom/); assert.ok(!stari.includes('<ul class="nagrade">'));
 });
 test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, saldo ide na 0', async () => {
   od('2020-01-01');
@@ -65,7 +66,7 @@ test('bez vraćanja na 0 oduzima se samo cijena nagrade', async () => {
 });
 test('TV meni i chat navode nove nagrade', async () => {
   const m = (await call('GET', '/meni')).text;
-  assert.match(m, /a od <b>50 bodova<\/b> biraš nagradu/); assert.ok(!/dobivaš veliku kavu/.test(m));
+  for (const n of ['50 bodova</b><span>Kava po izboru', '80 bodova</b><span>Kava i kroasan', '90 bodova</b><span>Piće po želji i kolač', '100 bodova</b><span>Umanjenje računa za 25 % (najviše 5 €)']) assert.ok(m.includes(n), n); assert.ok(!/dobivaš veliku kavu/.test(m));
   const r = await call('POST', '/agent/chat', { messages: [{ role: 'user', content: 'Kakve su nagrade na kartici?' }] }, { Origin: 'https://nomadinfo.space' });
   assert.match(r.body.reply, /Nakon preuzimanja nagrade stanje bodova se vraća na 0/);
   assert.match(r.body.reply, /90 bodova – Piće po želji i kolač/);
