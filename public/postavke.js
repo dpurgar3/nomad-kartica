@@ -33,7 +33,7 @@
     $('sProof').value = v.proofMode; $('sPtsMode').value = v.pointsMode; $('sPpr').value = v.pointsPerReceipt; $('sPpe').value = v.pointsPerEuro;
     $('sMin').value = v.minReceiptCents ? centsToEur(v.minReceiptCents) : ''; $('sMax').value = v.maxReceiptsPerDay; $('sAge').value = v.receiptMaxAgeMinutes;
     $('sOibChk').checked = !!v.checkOib; $('sRp').value = v.baseRewardPoints; $('sRn').value = v.baseRewardName;
-    $('sTiers').value = v.storedTiers.map(t => `${t.points} = ${t.name}`).join('\n'); $('sTf').value = v.tiersFrom; $('sRd').value = v.rewardValidDays;
+    $('sTiers').value = v.storedTiers.map(t => `${t.points} = ${t.name}`).join('\n'); $('sTf').value = v.tiersFrom; $('sReset').checked = v.storedReset; $('sRd').value = v.rewardValidDays;
     $('sWs').value = v.wifiSsid; $('sWp').value = v.wifiPassword;
     $('sLink').textContent = v.link; $('sLinkStaff').textContent = v.link + 'osoblje';
     $('sQr').src = '/api/venue/qr.svg?v=' + encodeURIComponent(v.slug) + '&t=' + Date.now();
@@ -55,7 +55,7 @@
         name: $('sName').value, tagline: $('sTag').value, legalName: $('sLegal').value, address: $('sAddr').value, contactEmail: $('sMail').value, accent: $('sAccent').value,
         proofMode: $('sProof').value, pointsMode: $('sPtsMode').value, pointsPerReceipt: +$('sPpr').value, pointsPerEuro: +$('sPpe').value,
         minReceiptCents: eurToCents($('sMin').value), maxReceiptsPerDay: +$('sMax').value, receiptMaxAgeMinutes: +$('sAge').value, checkOib: $('sOibChk').checked,
-        rewardPoints: +$('sRp').value, rewardName: $('sRn').value, rewardValidDays: +$('sRd').value, rewardTiers: parseTiers($('sTiers').value), rewardTiersFrom: $('sTf').value, wifiSsid: $('sWs').value, wifiPassword: $('sWp').value,
+        rewardPoints: +$('sRp').value, rewardName: $('sRn').value, rewardValidDays: +$('sRd').value, rewardTiers: parseTiers($('sTiers').value), rewardTiersFrom: $('sTf').value, rewardReset: $('sReset').checked, wifiSsid: $('sWs').value, wifiPassword: $('sWp').value,
       };
       const v = await A().api('/api/admin/venue', body, 'PUT');
       fill(v); A().setVenue(Object.assign({}, A().getVenue() || {}, v)); A().reload();

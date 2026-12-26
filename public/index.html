@@ -94,7 +94,7 @@
     <div class="section">Nagrade</div>
     <div class="list" id="tierList"></div>
     <div id="nextBox" class="hidden"><div class="section">Nove nagrade od <span id="nextFrom"></span></div>
-      <div class="list" id="nextList"></div><p class="small">Skupljeni bodovi ostaju na kartici i prenose se.</p></div>
+      <div class="list" id="nextList"></div><p class="small">Skupljeni bodovi ostaju na kartici i prenose se.<span id="nextRule"> Od tada se nakon preuzimanja nagrade stanje bodova vraća na 0.</span></p></div>
     <div class="section">Kako radi</div>
     <div class="steps" id="steps"></div>
   </section>
@@ -141,7 +141,7 @@
   <section id="vReward" class="hidden" style="display:flex;flex-direction:column;gap:14px">
     <div id="rwNone" class="hidden">
       <h1 class="h1">Nagrade</h1>
-      <p style="color:var(--soft);line-height:1.45">Trenutno imaš <b id="rwPts">0</b> bodova. Odaberi nagradu; oduzima se samo onoliko bodova koliko ona vrijedi.</p>
+      <p style="color:var(--soft);line-height:1.45">Trenutno imaš <b id="rwPts">0</b> bodova. Odaberi nagradu. <span id="rwRule"></span></p>
       <div class="list" id="rwList" style="margin-bottom:14px"></div>
       <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     </div>

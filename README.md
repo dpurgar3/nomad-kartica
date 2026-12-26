@@ -83,7 +83,7 @@ Ako se pravi NOMAd račun ne uspije pročitati (zgužvan, mutan), konobar može 
 
 ## Nagrada
 
-1. Gost s dovoljno bodova dodirne **„Odaberi nagradu“** i odabere jednu. Oduzima se samo cijena te nagrade, ostatak ostaje na kartici. Nastaje jednokratni kod `NMD-XXXX-XXXX` s QR kodom, koji vrijedi 30 dana.
+1. Gost s dovoljno bodova dodirne **„Odaberi nagradu“** i odabere jednu. Nakon preuzimanja saldo bodova vraća se na 0 (NOMAd od 1.1.2027.; mijenja se u Admin → Postavke). Nastaje jednokratni kod `NMD-XXXX-XXXX` s QR kodom, koji vrijedi 30 dana.
 2. Konobar na `/osoblje` skenira ili upiše kod i dodirne **Potvrdi**. Kod se ne može iskoristiti ponovno.
 
 ## Zaštita podataka (GDPR)

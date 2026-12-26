@@ -351,6 +351,7 @@ function karticaTekst() {
   const datum = d => d.split('-').reverse().map(Number).join('.') + '.';
   return `Svaki skenirani NOMAd račun donosi +${v.points_per_receipt} bodova. Nagrade: ${popisNagrada(V.activeTiers(v))}.`
     + (next ? ` Od ${datum(next.from)} vrijede nove nagrade: ${popisNagrada(next.tiers)}. Skupljeni bodovi se prenose.` : '')
+    + (v.reward_reset && V.storedTiers(v).length ? ` ${next ? 'Od tada se nakon preuzimanja nagrade' : 'Nakon preuzimanja nagrade'} stanje bodova ${next ? '' : 'se '}vraća na 0.` : '')
     + ' Kartica se radi besplatno na https://nomad-kartica.onrender.com';
 }
 app.get(['/meni', '/meni.html'], (req, res, next) => {
@@ -511,7 +512,7 @@ app.post('/api/scan', express.json({ limit: '6mb' }), auth, limit('scan', 20, 36
   res.json({ added: pts, amountCents: r.amountCents, me: meView(u) });
 });
 
-// Gost bira nagradu (points = razina). Oduzima se točno onoliko bodova koliko nagrada stoji, ostatak ostaje na kartici.
+// Gost bira nagradu (points = razina). Uz reward_reset saldo se vraća na 0, inače se oduzima samo cijena nagrade.
 app.post('/api/reward', auth, (req, res) => {
   const v = req.venue, tiers = V.activeTiers(v);
   const wanted = req.body && req.body.points, shown = req.body && req.body.name;
@@ -522,7 +523,7 @@ app.post('/api/reward', auth, (req, res) => {
   const code = db.transaction(() => {
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
     if (u.points < tier.points) return null;
-    db.prepare('UPDATE users SET points = points - ? WHERE id=?').run(tier.points, u.id);
+    db.prepare('UPDATE users SET points = points - ? WHERE id=?').run(V.resetsPoints(v) ? u.points : tier.points, u.id);
     const c = rewardCode();
     db.prepare(`INSERT INTO rewards (code, user_id, name, expires_at, venue_id) VALUES (?,?,?, datetime('now', ?), ?)`)
       .run(c, u.id, tier.name, `+${v.reward_valid_days} days`, v.id);
@@ -728,7 +729,7 @@ function venueSettings(req, v) {
   return Object.assign(V.publicView(v, CFG.defaultSlug), {
     isDefault: v.id === V.DEFAULT_VENUE_ID, status: v.status, trialDaysLeft: V.trialDaysLeft(v),
     link: `${req.protocol}://${req.get('host')}/v/${v.slug}/`, hasLogo: !!v.logo,
-    baseRewardPoints: v.reward_points, baseRewardName: v.reward_name, storedTiers: V.storedTiers(v), tiersFrom: v.reward_tiers_from || '',
+    baseRewardPoints: v.reward_points, baseRewardName: v.reward_name, storedTiers: V.storedTiers(v), tiersFrom: v.reward_tiers_from || '', storedReset: !!v.reward_reset,
   });
 }
 app.get('/api/admin/venue', adminAuth, ownerOnly, (req, res) => res.json(venueSettings(req, req.venue)));

@@ -182,6 +182,8 @@
     // popis nagrada i najava novih
     const lines = (el, list) => { el.innerHTML = ''; for (const t of list) { const d = document.createElement('div'); d.className = 'item'; const a = document.createElement('div'); a.className = 'a'; a.textContent = t.name; const p = document.createElement('div'); p.className = 'p'; p.textContent = bodova(t.points); d.append(a, p); el.appendChild(d); } };
     lines($('tierList'), tiers());
+    $('rwRule').textContent = cfg.rewardReset ? 'Nakon preuzimanja bilo koje nagrade stanje bodova vraća se na 0.' : 'Oduzima se samo onoliko bodova koliko nagrada stoji.';
+    $('nextRule').classList.toggle('hidden', !cfg.rewardResetNext);
     $('nextBox').classList.toggle('hidden', !cfg.rewardNext);
     if (cfg.rewardNext) { $('nextFrom').textContent = cfg.rewardNext.from.split('-').reverse().map(Number).join('.') + '.'; lines($('nextList'), cfg.rewardNext.tiers); }
     // lokal zatvoren (probno razdoblje isteklo / isključen)
@@ -305,7 +307,7 @@
   let claiming = false;
   async function claim(t) {
     if (claiming) return;
-    if (!window.confirm(`Preuzeti nagradu „${t.name}” za ${bodova(t.points)}? Ostaje ti ${bodova(me.points - t.points)}.`)) return;
+    if (!window.confirm(`Preuzeti nagradu „${t.name}” za ${bodova(t.points)}? ${cfg.rewardReset ? `Imaš ${bodova(me.points)}, a nakon preuzimanja stanje je 0.` : `Ostaje ti ${bodova(me.points - t.points)}.`}`)) return;
     claiming = true;
     try { const r = await api('/api/reward', { body: { points: t.points, name: t.name } }); me = r.me; renderCard(); show('vReward'); }
     catch (e) {

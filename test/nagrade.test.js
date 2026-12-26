@@ -39,7 +39,7 @@ test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   assert.equal(w.status, 200); assert.equal(w.body.me.points, 80);
   assert.match((await call('GET', '/meni')).text, /velika kavu|veliku kavu s mlijekom/);
 });
-test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, oduzima se cijena nagrade', async () => {
+test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, saldo ide na 0', async () => {
   od('2020-01-01');
   let me = (await call('GET', '/api/me', null, { 'X-Token': tok })).body;
   assert.equal(me.points, 80); assert.equal(me.rewards[0].name, 'Velika kava s mlijekom + kroasan');
@@ -53,14 +53,20 @@ test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, oduzima se cijena 
   for (const [p, name] of [[50, 'Kava po izboru'], [80, 'Kava i kroasan'], [90, 'Piće po želji i kolač'], [100, 'Umanjenje računa za 25 % (najviše 5 €)']]) {
     bodovi(110);
     const r = await uzmi({ points: p, name });
-    assert.equal(r.status, 200, r.text); assert.equal(r.body.me.points, 110 - p);
+    assert.equal(r.status, 200, r.text); assert.equal(r.body.me.points, 0);
     assert.equal((await call('POST', '/api/admin/redeem', { code: r.body.code }, adm)).body.item, name);
   }
+});
+test('bez vraćanja na 0 oduzima se samo cijena nagrade', async () => {
+  db.prepare('UPDATE venues SET reward_reset=0 WHERE id=1').run(); bodovi(110);
+  assert.equal((await uzmi({ points: 80 })).body.me.points, 30);
+  db.prepare('UPDATE venues SET reward_reset=1 WHERE id=1').run();
 });
 test('TV meni i chat navode nove nagrade', async () => {
   const m = (await call('GET', '/meni')).text;
   assert.match(m, /a od <b>50 bodova<\/b> biraš nagradu/); assert.ok(!/dobivaš veliku kavu/.test(m));
   const r = await call('POST', '/agent/chat', { messages: [{ role: 'user', content: 'Kakve su nagrade na kartici?' }] }, { Origin: 'https://nomadinfo.space' });
+  assert.match(r.body.reply, /Nakon preuzimanja nagrade stanje bodova se vraća na 0/);
   assert.match(r.body.reply, /90 bodova – Piće po želji i kolač/);
 });
 test('vlasnik uređuje popis; ponovno pokretanje ga ne prepisuje', async () => {
