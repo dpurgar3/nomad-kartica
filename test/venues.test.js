@@ -23,6 +23,8 @@ function oibWith(prefix) { // valjan OIB (ISO 7064, MOD 11,10)
 
 let base, server, ip = 10;
 test.before(async () => { server = app.listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+// stari sustav nagrada (jedna nagrada) neovisno o datumu pokretanja testa
+test.before(() => db.prepare('UPDATE venues SET reward_tiers=NULL, reward_tiers_from=NULL WHERE id=1').run());
 test.after(() => server && server.close());
 
 // svaki poziv dolazi s drugog "IP-a" da ograničenja pokušaja ne smetaju

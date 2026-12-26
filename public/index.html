@@ -91,6 +91,10 @@
     </button>
     <div class="section">Zadnji računi</div>
     <div class="list" id="cList"></div>
+    <div class="section">Nagrade</div>
+    <div class="list" id="tierList"></div>
+    <div id="nextBox" class="hidden"><div class="section">Nove nagrade od <span id="nextFrom"></span></div>
+      <div class="list" id="nextList"></div><p class="small">Skupljeni bodovi ostaju na kartici i prenose se.</p></div>
     <div class="section">Kako radi</div>
     <div class="steps" id="steps"></div>
   </section>
@@ -137,19 +141,19 @@
   <section id="vReward" class="hidden" style="display:flex;flex-direction:column;gap:14px">
     <div id="rwNone" class="hidden">
       <h1 class="h1">Nagrade</h1>
-      <p style="color:var(--soft);line-height:1.45">Za <b style="color:var(--gold-hi)"><span class="goal">50</span> bodova</b> dobivaš <b style="color:var(--gold-hi)" class="rname"></b>. Trenutno imaš <b id="rwPts">0</b> bodova.</p>
+      <p style="color:var(--soft);line-height:1.45">Trenutno imaš <b id="rwPts">0</b> bodova. Odaberi nagradu; oduzima se samo onoliko bodova koliko ona vrijedi.</p>
+      <div class="list" id="rwList" style="margin-bottom:14px"></div>
       <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
-      <button class="btn hidden" id="btnClaim2" style="margin-top:14px">Preuzmi nagradu</button>
     </div>
     <div id="rwHave" class="hidden" style="display:flex;flex-direction:column;gap:14px">
       <div><div class="small" style="color:var(--soft)">Tvoja nagrada je spremna</div>
-      <h1 class="h1 rname" style="color:var(--text)"></h1></div>
+      <h1 class="h1 rwName" style="color:var(--text)"></h1></div>
       <div class="reward">
         <img id="rwQr" alt="QR kod nagrade">
         <div class="code" id="rwCode"></div>
         <div class="center" style="font-size:14px;line-height:1.4;color:var(--soft)">Pokaži ovaj kod konobaru. Kod se može iskoristiti jednom.</div>
       </div>
-      <div class="kv"><span>Uključeno</span><b class="rname"></b></div>
+      <div class="kv"><span>Uključeno</span><b class="rwName"></b></div>
       <div class="kv"><span>Vrijedi do</span><b id="rwExp"></b></div>
       <div class="notice receiptOnly"><svg width="26" height="26" fill="none" stroke="#D4AF5A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#i-receipt"/></svg><div><b>Uzmi račun!</b> Bez računa se ne računa.</div></div>
     </div>

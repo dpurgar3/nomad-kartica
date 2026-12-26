@@ -134,7 +134,9 @@
     const proofTxt = { receipt: 'skenirani račun', staff: 'QR kartice (osoblje potvrđuje)', both: 'račun ili QR kartice' }[r.proofMode] || r.proofMode;
     const rows = [['Dokaz posjeta', proofTxt]];
     rows.push(r.pointsMode === 'euro' ? ['Bodova po euru', r.pointsPerEuro] : ['Bodova po računu/posjetu', r.pointsPerReceipt]);
-    rows.push(['Bodova za nagradu', r.rewardPoints], ['Nagrada', r.rewardName], ['Vrijedi', r.rewardValidDays + ' dana'], ['Posjeta dnevno po gostu', r.maxReceiptsPerDay]);
+    for (const t of r.rewardTiers) rows.push([`Nagrada: ${t.name}`, t.points + ' bodova']);
+    if (r.rewardNext) for (const t of r.rewardNext.tiers) rows.push([`Od ${r.rewardNext.from.split('-').reverse().map(Number).join('.')}.: ${t.name}`, t.points + ' bodova']);
+    rows.push(['Vrijedi', r.rewardValidDays + ' dana'], ['Posjeta dnevno po gostu', r.maxReceiptsPerDay]);
     if (r.proofMode !== 'staff') rows.push(['Najstariji račun', r.receiptMaxAgeMinutes >= 60 ? (r.receiptMaxAgeMinutes / 60) + ' h' : r.receiptMaxAgeMinutes + ' min']);
     if (r.minReceiptCents) rows.push(['Najmanji iznos', eur(r.minReceiptCents)]);
     $('rules').innerHTML = rows.map(([a, b]) => `<div class="item"><div class="a">${esc(a)}</div><div class="p">${esc(b)}</div></div>`).join('');
@@ -173,7 +175,7 @@
     const list = D.rewards.filter(r => rFilter === 'all' || r.state === rFilter);
     const cls = { aktivna: 'warn', 'iskorištena': 'ok', istekla: 'bad' };
     $('rTable').innerHTML = '<thead><tr><th>Kod</th><th>Gost</th><th>Stanje</th><th>Uzeta</th><th>Vrijedi do</th><th>Poslužio/la</th></tr></thead><tbody>' +
-      list.map(r => `<tr><td style="white-space:nowrap;font-family:monospace">${esc(r.code)}</td><td>${esc(r.guest)} <span class="small">${r.cardNo}</span></td><td><span class="tag ${cls[r.state]}">${r.state}</span></td><td>${dt(r.createdAt)}</td><td>${dd(r.expiresAt)}</td><td>${r.redeemedBy ? esc(r.redeemedBy) + '<div class="small">' + dt(r.redeemedAt) + '</div>' : '–'}</td></tr>`).join('') +
+      list.map(r => `<tr><td style="white-space:nowrap;font-family:monospace">${esc(r.code)}<div class="small" style="font-family:inherit;white-space:normal">${esc(r.name)}</div></td><td>${esc(r.guest)} <span class="small">${r.cardNo}</span></td><td><span class="tag ${cls[r.state]}">${r.state}</span></td><td>${dt(r.createdAt)}</td><td>${dd(r.expiresAt)}</td><td>${r.redeemedBy ? esc(r.redeemedBy) + '<div class="small">' + dt(r.redeemedAt) + '</div>' : '–'}</td></tr>`).join('') +
       (list.length ? '' : '<tr><td colspan="6" class="small">Još nema nagrada.</td></tr>') + '</tbody>';
   }
 

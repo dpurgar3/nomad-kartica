@@ -148,7 +148,7 @@ function cleanMessages(list) {
   return out;
 }
 
-function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijesti = () => [] } = {}) {
+function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijesti = () => [], kartica = null } = {}) {
   const widget = path.join(__dirname, 'widget.js');
   app.get('/agent-nomad.js', (req, res) => {
     res.set('Cache-Control', 'public, max-age=600');
@@ -171,7 +171,9 @@ function mount(app, { fetchImpl = globalThis.fetch, inventuraDb = null, obavijes
       const [prognoza, objave] = await Promise.all([vrijeme(fetchImpl), fbObjave(fetchImpl)]);
       let najave = [];
       try { najave = obavijesti(); } catch (e) { console.error('agent: obavijesti', e.message); }
-      const reply = odgovori(messages[messages.length - 1].content, { podaci: loadPodaci(), meni: loadMeni(),
+      const podaci = loadPodaci();
+      try { if (kartica) podaci.kartica_vjernosti = kartica(); } catch (e) { console.error('agent: kartica', e.message); }
+      const reply = odgovori(messages[messages.length - 1].content, { podaci, meni: loadMeni(),
         normativi: loadNormativi(inventuraDb), prognoza, objave, obavijesti: najave });
       res.json({ reply });
     } catch (e) {

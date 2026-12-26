@@ -2,7 +2,7 @@
 
 Web aplikacija za goste NOMAd Caffe Bara (Ugostiteljski obrt Artist, Kulturni centar Ivan Rabuzin, Novi Marof).
 
-Gost skenira QR kod na fiskalnom računu i dobiva **+10 bodova**. Za **50 bodova** dobiva nagradu **kava + kroasan**. Nagradu pokaže konobaru kao QR kod.
+Gost skenira QR kod na fiskalnom računu i dobiva **+10 bodova**. Od **1.1.2027.** bira nagradu: **50** bodova kava po izboru, **80** kava i kroasan, **90** piće po želji i kolač, **100** umanjenje računa za 25 % (najviše 5 €). (Do 31.12.2026.: 50 bodova = velika kava s mlijekom + kroasan.) Skupljeni bodovi se prenose. Nagradu pokaže konobaru kao QR kod.
 
 Aplikacija radi u pregledniku mobitela, pa je ne treba skidati s App Storea ni Google Playa. Gost je može dodati na početni zaslon i tada izgleda kao prava aplikacija.
 
@@ -83,7 +83,7 @@ Ako se pravi NOMAd račun ne uspije pročitati (zgužvan, mutan), konobar može 
 
 ## Nagrada
 
-1. S 50 bodova gost dodirne **„Preuzmi nagradu“**. Bodovi se oduzimaju i nastaje jednokratni kod `NMD-XXXX-XXXX` s QR kodom, koji vrijedi 30 dana.
+1. Gost s dovoljno bodova dodirne **„Odaberi nagradu“** i odabere jednu. Oduzima se samo cijena te nagrade, ostatak ostaje na kartici. Nastaje jednokratni kod `NMD-XXXX-XXXX` s QR kodom, koji vrijedi 30 dana.
 2. Konobar na `/osoblje` skenira ili upiše kod i dodirne **Potvrdi**. Kod se ne može iskoristiti ponovno.
 
 ## Zaštita podataka (GDPR)
