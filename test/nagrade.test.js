@@ -27,7 +27,7 @@ test('prijelaz je točno u ponoć 1.1.2027. po hrvatskom vremenu', () => {
   assert.deepEqual(V.activeTiers(v, Date.parse('2026-12-31T22:59:59Z')).map(t => t.points), [50]);
   assert.equal(V.activeTiers(v, Date.parse('2026-12-31T22:59:59Z'))[0].name, 'Velika kava s mlijekom + kroasan');
   assert.deepEqual(V.activeTiers(v, Date.parse('2026-12-31T23:00:00Z')), [
-    { points: 50, name: 'Kava po izboru' }, { points: 80, name: 'Kava i kroasan' }, { points: 90, name: 'Piće po želji i kolač' }, { points: 100, name: 'Umanjenje računa za 25 % (najviše 5 €)' }]);
+    { points: 50, name: 'Kava po izboru' }, { points: 80, name: 'Kava i kroasan' }, { points: 90, name: 'Piće po želji i kolač' }, { points: 100, name: 'Umanjenje računa za 20 % (najviše 5 €)' }]);
 });
 test('prije datuma vrijedi stari sustav, novi je najavljen', async () => {
   od('2999-01-01');
@@ -53,7 +53,7 @@ test('nakon datuma: bodovi i stara nagrada ostaju, gost bira, saldo ide na 0', a
   assert.equal((await call('GET', '/api/me', null, { 'X-Token': tok })).body.points, 80);
   adm = { 'X-Admin': (await call('POST', '/api/admin/login', { pin: '7311' })).body.token };
   assert.equal((await call('POST', '/api/admin/redeem', { code: me.rewards[0].code }, adm)).body.item, 'Velika kava s mlijekom + kroasan');
-  for (const [p, name] of [[50, 'Kava po izboru'], [80, 'Kava i kroasan'], [90, 'Piće po želji i kolač'], [100, 'Umanjenje računa za 25 % (najviše 5 €)']]) {
+  for (const [p, name] of [[50, 'Kava po izboru'], [80, 'Kava i kroasan'], [90, 'Piće po želji i kolač'], [100, 'Umanjenje računa za 20 % (najviše 5 €)']]) {
     bodovi(110);
     const r = await uzmi({ points: p, name });
     assert.equal(r.status, 200, r.text); assert.equal(r.body.me.points, 0);
@@ -70,9 +70,18 @@ test('sigurnosno zaglavlje dopušta skriptu TV menija', async () => {
   const hash = require('crypto').createHash('sha256').update(h.match(/<script>([^]*?)<\/script>/)[1]).digest('base64');
   assert.ok(r.headers.get('content-security-policy').includes(`'sha256-${hash}'`));
 });
+test('već spremljeni popis s 25 % prelazi na 20 % samo jednom', () => {
+  const staro = db.prepare('SELECT reward_tiers t FROM venues WHERE id=1').get().t;
+  const s25 = staro.replace('20 %', '25 %');
+  const stavi = () => db.prepare('UPDATE venues SET reward_tiers=? WHERE id=1').run(s25), sad = () => db.prepare('SELECT reward_tiers t FROM venues WHERE id=1').get().t;
+  assert.notEqual(s25, staro);
+  db.pragma('user_version = 0'); stavi(); V.init(db, {}); assert.equal(sad(), staro);
+  stavi(); V.init(db, {}); assert.equal(sad(), s25); // vlasnikova kasnija izmjena ostaje
+  db.prepare('UPDATE venues SET reward_tiers=? WHERE id=1').run(staro);
+});
 test('TV meni i chat navode nove nagrade', async () => {
   const m = (await call('GET', '/meni')).text;
-  for (const n of ['50 bodova</b><span>Kava po izboru', '80 bodova</b><span>Kava i kroasan', '90 bodova</b><span>Piće po želji i kolač', '100 bodova</b><span>Umanjenje računa za 25 % (najviše 5 €)']) assert.ok(m.includes(n), n); assert.ok(!/dobivaš veliku kavu/.test(m));
+  for (const n of ['50 bodova</b><span>Kava po izboru', '80 bodova</b><span>Kava i kroasan', '90 bodova</b><span>Piće po želji i kolač', '100 bodova</b><span>Umanjenje računa za 20 % (najviše 5 €)']) assert.ok(m.includes(n), n); assert.ok(!/dobivaš veliku kavu/.test(m));
   const r = await call('POST', '/agent/chat', { messages: [{ role: 'user', content: 'Kakve su nagrade na kartici?' }] }, { Origin: 'https://nomadinfo.space' });
   assert.match(r.body.reply, /Nakon preuzimanja nagrade stanje bodova se vraća na 0/);
   assert.match(r.body.reply, /90 bodova – Piće po želji i kolač/);
@@ -87,7 +96,7 @@ test('web traka se mijenja tek kad nagrade vrijede', async () => {
   const drugi = { textContent: 'Zimsko radno vrijeme' };
   new Function('document', traka)({ readyState: 'complete', querySelectorAll: () => [strong, drugi], createTextNode: s => s });
   assert.match(strong.textContent, /^NOVE NAGRADE od 1\.1\.2020\.: Kartica vjernosti$/);
-  assert.match(opis, /50 = kava po izboru · 80 = kava i kroasan · 90 = piće po želji i kolač · 100 = umanjenje računa za 25 % \(najviše 5 €\)/);
+  assert.match(opis, /50 = kava po izboru · 80 = kava i kroasan · 90 = piće po želji i kolač · 100 = umanjenje računa za 20 % \(najviše 5 €\)/);
   assert.equal(strong.nextSibling, null); assert.equal(drugi.textContent, 'Zimsko radno vrijeme');
 });
 test('vlasnik uređuje popis; ponovno pokretanje ga ne prepisuje', async () => {
