@@ -114,6 +114,16 @@
   /* ---------- Sučelje ---------- */
   var host, root, wrap, btn, bubble, panel, list, input, sendBtn, chipsEl, busy = false;
   var hist = []; try { hist = JSON.parse(ss('agent-nomad-hist') || '[]'); } catch (e) { hist = []; }
+  // Razgovor se briše 30 min nakon zadnje poruke, da gost ne čita zastarjele podatke
+  var ISTEK = 30 * 60e3;
+  function ocisti() {
+    if (busy || !hist.length || Date.now() - (+ss('agent-nomad-at') || 0) < ISTEK) return;
+    hist = []; ss('agent-nomad-hist', '[]');
+    if (!list) return;
+    list.textContent = '';
+    if (!panel.hidden) { dodaj('assistant', POZDRAV); chipsEl.style.display = 'flex'; }
+  }
+  ocisti(); setInterval(ocisti, 30e3); document.addEventListener('visibilitychange', ocisti);
 
   function build() {
     host = document.createElement('div'); host.id = 'agent-nomad';
@@ -144,7 +154,7 @@
     d.innerHTML = fmt(text); list.appendChild(d); list.scrollTop = list.scrollHeight; return d;
   }
   function otvori() {
-    primeAudio();
+    primeAudio(); ocisti();
     panel.hidden = false; wrap.style.display = 'none';
     if (!list.childElementCount) { dodaj('assistant', POZDRAV); hist.forEach(function (m) { dodaj(m.role, m.content); }); }
     chipsEl.style.display = hist.length ? 'none' : 'flex';
@@ -154,6 +164,7 @@
 
   function posalji(text) {
     text = (text || '').trim(); if (!text || busy) return;
+    ocisti();
     busy = true; sendBtn.disabled = true; input.value = ''; chipsEl.style.display = 'none';
     dodaj('user', text); hist.push({ role: 'user', content: text });
     var t = document.createElement('div'); t.className = 'p ai'; t.innerHTML = '<span class="tipka"><i></i><i></i><i></i></span>'; list.appendChild(t); list.scrollTop = list.scrollHeight;
@@ -165,7 +176,7 @@
         else { hist.pop(); dodaj('assistant', (x.j && x.j.error) || 'Nešto je zapelo. Pokušaj ponovno.', 'err'); }
       })
       .catch(function () { t.remove(); hist.pop(); dodaj('assistant', 'Nema veze sa serverom. Probaj za tren ili nas nazovi: +385 91 934 5741', 'err'); })
-      .then(function () { busy = false; sendBtn.disabled = false; ss('agent-nomad-hist', JSON.stringify(hist.slice(-20))); input.focus(); });
+      .then(function () { busy = false; sendBtn.disabled = false; ss('agent-nomad-hist', JSON.stringify(hist.slice(-20))); ss('agent-nomad-at', String(Date.now())); input.focus(); });
   }
 
   function pojavi() {
