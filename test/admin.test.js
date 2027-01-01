@@ -40,8 +40,9 @@ async function login(pin) {
   return (await r.json()).token;
 }
 
+let vlasnikTok;
 test('vlasnik vidi dashboard s točnim brojkama', async () => {
-  const t = await login('9876');
+  const t = await login('9876'); vlasnikTok = t;
   const d = await (await fetch(base + '/api/admin/dashboard?od=2026-10-14&do=2026-10-20', { headers: { 'X-Admin': t } })).json();
   assert.equal(d.totals.guests, 3);
   assert.equal(d.totals.guestsStaff, 1);
@@ -61,6 +62,17 @@ test('vlasnik vidi dashboard s točnim brojkama', async () => {
   assert.equal(d.staff.find(s => s.name === 'Marina Markova').redeemed, 1);
   assert.ok(d.alerts.length === 0 || Array.isArray(d.alerts));
   assert.equal(d.guests[0].name, 'Ana Anić');
+});
+
+test('obavijest za web mora imati datum isteka koji nije prošao', async () => {
+  const H = { 'Content-Type': 'application/json', 'X-Admin': vlasnikTok };
+  const posalji = b => fetch(base + '/api/admin/obavijesti', { method: 'POST', headers: H, body: JSON.stringify(b) });
+  assert.equal((await posalji({ tekst: 'Svirka u subotu' })).status, 400);
+  assert.equal((await posalji({ tekst: 'Svirka u subotu', vrijediDo: '2020-01-01' })).status, 400);
+  const danas = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
+  assert.equal((await posalji({ tekst: 'Svirka danas', vrijediDo: danas })).status, 200);
+  const { list } = await (await fetch(base + '/api/admin/obavijesti', { headers: H })).json();
+  assert.deepEqual(list.map(o => [o.tekst, o.vrijedi_do]), [['Svirka danas', danas]]);
 });
 
 test('detalji gosta i CSV izvoz', async () => {
@@ -135,15 +147,4 @@ test('pouzdani uređaj: zaboravi uređaj i opozovi sve', async () => {
   assert.equal((await post('/api/admin/trust/revoke-all', { 'X-Admin': ownerTok })).status, 200);
   assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev2 })).status, 401);
   assert.equal((await post('/api/admin/trust/revoke-all', { 'X-Admin': staffTok })).status, 403);
-});
-
-test('obavijest za web mora imati datum isteka koji nije prošao', async () => {
-  const H = { 'Content-Type': 'application/json', 'X-Admin': await login('9876') };
-  const posalji = b => fetch(base + '/api/admin/obavijesti', { method: 'POST', headers: H, body: JSON.stringify(b) });
-  assert.equal((await posalji({ tekst: 'Svirka u subotu' })).status, 400);
-  assert.equal((await posalji({ tekst: 'Svirka u subotu', vrijediDo: '2020-01-01' })).status, 400);
-  const danas = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
-  assert.equal((await posalji({ tekst: 'Svirka danas', vrijediDo: danas })).status, 200);
-  const { list } = await (await fetch(base + '/api/admin/obavijesti', { headers: H })).json();
-  assert.deepEqual(list.map(o => [o.tekst, o.vrijedi_do]), [['Svirka danas', danas]]);
 });
