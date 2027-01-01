@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { odgovori } = require('./odgovori');
+const dogadanja = require('./dogadanja');
 
 const ALLOWED = [/^https:\/\/(www\.)?nomadinfo\.space$/, /^https:\/\/[a-z0-9-]+\.netlify\.app$/, /^http:\/\/localhost(:\d+)?$/,
   /^https:\/\/nomad-kartica\.onrender\.com$/];
@@ -229,13 +230,14 @@ function mount(app, { fetchImpl = globalThis.fetch, sada = Date.now, inventuraDb
     const messages = cleanMessages(req.body && req.body.messages);
     if (!messages) return res.status(400).json({ error: 'Prazna poruka.' });
     try {
-      const [prognoza, objave] = await Promise.all([vrijeme(fetchImpl), fbObjave(fetchImpl)]);
+      const pitanje = messages[messages.length - 1].content;
+      const [prognoza, objave, program] = await Promise.all([vrijeme(fetchImpl), fbObjave(fetchImpl), dogadanja.treba(pitanje) ? dogadanja.dohvati(fetchImpl) : null]);
       let najave = [];
       try { najave = obavijesti(); } catch (e) { console.error('agent: obavijesti', e.message); }
       const podaci = loadPodaci(sada());
       try { if (kartica) podaci.kartica_vjernosti = kartica(); } catch (e) { console.error('agent: kartica', e.message); }
-      const reply = odgovori(messages[messages.length - 1].content, { podaci, meni: loadMeni(sada()),
-        normativi: loadNormativi(inventuraDb), prognoza, objave, obavijesti: najave });
+      const reply = odgovori(pitanje, { podaci, meni: loadMeni(sada()),
+        normativi: loadNormativi(inventuraDb), prognoza, objave, obavijesti: najave, dogadanja: program, sada: sada() });
       res.json({ reply });
     } catch (e) {
       console.error('agent: odgovor', e.message);

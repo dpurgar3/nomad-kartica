@@ -6,7 +6,7 @@
   var me = document.currentScript;
   var API = (me && me.src ? new URL(me.src).origin : 'https://nomad-kartica.onrender.com') + '/agent/chat';
   var DELAY = 5000;
-  var CHIPS = ['Radno vrijeme', 'Što nudite?', 'Cijene kave', 'Što je novo?', 'Prognoza za danas', 'Kartica vjernosti'];
+  var CHIPS = ['Radno vrijeme', 'Što nudite?', 'Cijene kave', 'Što je novo?', 'Događanja u centru', 'Prognoza za danas', 'Kartica vjernosti'];
   var POZDRAV = 'Jiha, dobrodošli u NOMAd! 🤠 Ja sam Agent NOMAd. Pitajte me za ponudu, cijene, radno vrijeme, akcije ili današnju prognozu.';
 
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }

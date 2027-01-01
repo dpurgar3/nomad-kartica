@@ -1,6 +1,7 @@
 // Agent NOMAd – besplatni odgovori iz naših podataka (bez AI-ja, bez ključeva).
 // Što agent ne zna, šalje na WhatsApp s već upisanim pitanjem.
 'use strict';
+const D = require('./dogadanja');
 
 const cisto = s => String(s || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim();
@@ -58,7 +59,7 @@ function sastav(pitanje, normativi) {
   return nadeni.slice(0, 4).join('\n');
 }
 
-function odgovori(pitanje, { podaci = {}, meni = [], normativi = '', prognoza = '', objave = [], obavijesti = [] }) {
+function odgovori(pitanje, { podaci = {}, meni = [], normativi = '', prognoza = '', objave = [], obavijesti = [], dogadanja = null, sada = Date.now() }) {
   const p = cisto(pitanje);
   const ima = re => re.test(p);
   const wa = `[💬 Pošalji na WhatsApp](${waLink(podaci.telefon, pitanje)})`;
@@ -71,6 +72,8 @@ function odgovori(pitanje, { podaci = {}, meni = [], normativi = '', prognoza = 
   if (ima(/parking|parkir/)) return podaci.parking || neznam;
   if (ima(/\b(pas|psa|psi|pse|psom|psima)\b|psic|ljubim|pet friendly/)) return podaci.psi || neznam;
 
+  if (D.JE_DOGADANJE.test(p) && !ima(/\bgdje\b|adres|kako doci|radno vrijeme|\bradite|domjenak|catering|proslav/))
+    return [najave, D.odgovorDogadanja(pitanje, dogadanja, sada, podaci.facebook)].filter(Boolean).join('\n\n');
   if (ima(/sastoj|sastav|unutra|od cega|alergen|gluten|laktoz/)) {
     const s = sastav(pitanje, normativi);
     return s ? `${s}\n\nZa alergene i posebnu prehranu obavezno provjerite s osobljem.` : neznam;
@@ -90,11 +93,13 @@ function odgovori(pitanje, { podaci = {}, meni = [], normativi = '', prognoza = 
     return prognoza ? `Vrijeme u Novom Marofu:\n${prognoza}` : 'Prognoza trenutno nije dostupna.';
   if (ima(/radno|radite|\brade\b|otvor|zatvar|zatvor|do koliko|od koliko|nedjelj|blagdan|praznik/))
     return [podaci.radno_vrijeme, najave, ima(/blagdan|praznik/) ? `Za blagdane provjerite:\n${wa}` : ''].filter(Boolean).join('\n\n');
-  if (ima(/\bnovo\b|novost|akcij|dogada|veceras|vikend|program|svira|koncert|happy/)) {
+  if (ima(/\bnovo\b|novost|akcij|vikend|happy/)) {
     const fb = objave.slice(0, 3).map(o => `[${o.datum}] ${o.tekst.slice(0, 200)}`).join('\n\n');
-    return [najave, fb, `Sve novosti pratite na Facebooku: ${podaci.facebook}`].filter(Boolean).join('\n\n');
+    const sl = D.buduca(dogadanja || [], sada);
+    return [najave, sl.length ? `Uskoro u kulturnom centru:\n${D.popis(sl, 3).split('\n… i još')[0]}` : '', fb, `Sve novosti pratite na Facebooku: ${podaci.facebook}`].filter(Boolean).join('\n\n');
   }
 
+  if (ima(/\bkada?\b|pocinje|pocetak/)) { const n = D.poNazivu(pitanje, dogadanja, sada); if (n) return n; }
   const c = cijene(ima(/\bjesti\b|pojesti|\bhran/) ? 'pecivo kolači' : pitanje, meni);
   if (c) return c;
   if (ima(/nudite|ponud|cjenik|\bmeni\b|jelovnik|cijen/))
