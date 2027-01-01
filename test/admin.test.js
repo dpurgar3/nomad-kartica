@@ -136,3 +136,14 @@ test('pouzdani uređaj: zaboravi uređaj i opozovi sve', async () => {
   assert.equal((await post('/api/admin/device-login', { Cookie: 'nmd_dev=' + dev2 })).status, 401);
   assert.equal((await post('/api/admin/trust/revoke-all', { 'X-Admin': staffTok })).status, 403);
 });
+
+test('obavijest za web mora imati datum isteka koji nije prošao', async () => {
+  const H = { 'Content-Type': 'application/json', 'X-Admin': await login('9876') };
+  const posalji = b => fetch(base + '/api/admin/obavijesti', { method: 'POST', headers: H, body: JSON.stringify(b) });
+  assert.equal((await posalji({ tekst: 'Svirka u subotu' })).status, 400);
+  assert.equal((await posalji({ tekst: 'Svirka u subotu', vrijediDo: '2020-01-01' })).status, 400);
+  const danas = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
+  assert.equal((await posalji({ tekst: 'Svirka danas', vrijediDo: danas })).status, 200);
+  const { list } = await (await fetch(base + '/api/admin/obavijesti', { headers: H })).json();
+  assert.deepEqual(list.map(o => [o.tekst, o.vrijedi_do]), [['Svirka danas', danas]]);
+});

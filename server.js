@@ -654,8 +654,10 @@ app.post('/api/admin/obavijesti', adminAuth, ownerOnly, (req, res) => {
   const tekst = String(req.body.tekst || '').trim().slice(0, 1000);
   const doDat = String(req.body.vrijediDo || '').trim();
   if (tekst.length < 3) return res.status(400).json({ error: 'Upiši tekst obavijesti.' });
-  if (doDat && !/^\d{4}-\d{2}-\d{2}$/.test(doDat)) return res.status(400).json({ error: 'Datum nije ispravan.' });
-  db.prepare('INSERT INTO obavijesti (tekst, vrijedi_do, autor, venue_id) VALUES (?,?,?,?)').run(tekst, doDat || null, req.staff.name, req.venue.id);
+  if (!doDat) return res.status(400).json({ error: 'Odaberi datum „Vrijedi do”.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(doDat)) return res.status(400).json({ error: 'Datum nije ispravan.' });
+  if (doDat < zgDanas()) return res.status(400).json({ error: 'Datum „Vrijedi do” je već prošao.' });
+  db.prepare('INSERT INTO obavijesti (tekst, vrijedi_do, autor, venue_id) VALUES (?,?,?,?)').run(tekst, doDat, req.staff.name, req.venue.id);
   res.json({ ok: true });
 });
 app.post('/api/admin/obavijesti/:id/obrisi', adminAuth, ownerOnly, (req, res) => {
